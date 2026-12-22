@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Swarm Supply</title>
+<style>
+  /* Fallback theme: the original expects its host app to define these */
+  :root {
+    --background:#fafaf9; --foreground:#1c1917; --card:#ffffff; --sidebar:#f5f5f4;
+    --border:#e2e0dd; --muted-foreground:#6b6560;
+    --primary:#2563eb; --primary-foreground:#ffffff; --link:#2563eb;
+    --success:#15803d; --warning:#b45309; --error:#dc2626;
+    --chart-1:#2563eb; --chart-2:#0d9488; --chart-3:#d97706; --chart-4:#9333ea; --chart-5:#db2777;
+  }
+  body { font-family: system-ui, sans-serif; }
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  .view { display: none; }
+  .view.active { display: block; animation: fadeIn .16s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Surfaces & Elevation */
+  .card {
+    background: var(--card);
+    border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent);
+  }
+  .card-hover { transition: border-color .15s, box-shadow .15s, transform .15s; }
+  .card-hover:hover {
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+  .topbar {
+    background: color-mix(in srgb, var(--background) 86%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  /* Inputs & Buttons */
+  .inp {
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 10px;
+    color: var(--foreground);
+    font-size: 13px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .inp:hover { border-color: color-mix(in srgb, var(--foreground) 25%, var(--border)); }
+  .inp:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13px; font-weight: 500; padding: 6px 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--card); color: var(--foreground);
+    cursor: pointer; transition: all .15s;
+  }
+  .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--foreground) 30%, var(--border)); background: color-mix(in srgb, var(--foreground) 4%, var(--card)); }
+  .btn-p { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); box-shadow: 0 1px 2px color-mix(in srgb, var(--primary) 25%, transparent); }
+  .btn-p:hover:not(:disabled) { opacity: .92; background: var(--primary); border-color: var(--primary); }
+  .btn-ghost { background: transparent; border-color: transparent; }
+  .btn-ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 6%, transparent); border-color: transparent; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Segmented Control */
+  .seg { display: inline-flex; padding: 2px; border-radius: 9px; background: color-mix(in srgb, var(--foreground) 5%, var(--background)); border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+  .seg button { font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 7px; color: var(--muted-foreground); transition: all .15s; cursor: pointer; }
+  .seg button:hover { color: var(--foreground); }
+  .seg button.on { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 8%, transparent); }
+
+  /* Navigation */
+  .nav-btn {
+    position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 7px 10px; border-radius: 8px; font-size: 13px; font-weight: 450;
+    color: var(--muted-foreground); text-align: left; cursor: pointer; transition: all .14s;
+  }
+  .nav-btn:hover { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+  .nav-btn[aria-current="page"] {
+    color: var(--foreground); font-weight: 600;
+    background: color-mix(in srgb, var(--primary) 11%, transparent);
+  }
+  .nav-btn[aria-current="page"]::before {
+    content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px;
+    border-radius: 0 3px 3px 0; background: var(--primary);
+  }
+  .nav-btn[aria-current="page"] .ico { color: var(--primary); }
+
+  /* Tables */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl thead th {
+    font-weight: 500; color: var(--muted-foreground); text-align: left; font-size: 12px;
+    padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap;
+    background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
+  }
+  .tbl thead th.sortable { cursor: pointer; user-select: none; }
+  .tbl thead th.sortable:hover { color: var(--foreground); }
+  .tbl tbody td { padding: 10px 12px; border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent); white-space: nowrap; vertical-align: middle; }
+  .tbl tbody tr:last-child td { border-bottom: none; }
+  .tbl tbody tr { transition: background .12s; }
+  .tbl tbody tr:hover { background: color-mix(in srgb, var(--primary) 5%, transparent); }
+  .tbl tbody tr.sel { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Soft-Tinted Modern SaaS Badges */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500;
+    line-height: 18px; padding: 2px 9px; border-radius: 999px; white-space: nowrap;
+    background: color-mix(in srgb, var(--c) 12%, transparent);
+    color: var(--c);
+    border: 1px solid color-mix(in srgb, var(--c) 24%, transparent);
+  }
+  .badge-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; flex: none; }
+
+  /* Icons & Misc */
+  .ico { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { animation: spin 1s linear infinite; display: inline-block; }
+  @keyframes pulseSoft { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+  .pulse-dot { animation: pulseSoft 2.2s ease-in-out infinite; }
+
+  /* Floating Chart Tooltip */
+  .chart-wrap { position: relative; }
+  .chart-tip {
+    position: absolute; pointer-events: none; z-index: 30; opacity: 0;
+    transform: translate(-50%, -100%); margin-top: -10px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 10px; font-size: 12px; white-space: nowrap;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 14%, transparent);
+    transition: opacity .1s ease-out;
+  }
+  .chart-tip.show { opacity: 1; }
+
+  #toast { transition: opacity .22s, transform .22s; box-shadow: 0 10px 28px color-mix(in srgb, var(--foreground) 16%, transparent); }
+  #notifPop { box-shadow: 0 12px 32px color-mix(in srgb, var(--foreground) 16%, transparent); }
+</style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+<div class="flex min-w-0">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="hidden md:flex flex-col w-60 shrink-0 border-r border-[var(--border)] bg-[var(--sidebar)] p-3.5 gap-4 sticky top-0 self-start" style="min-height:100vh">
+    <div class="flex items-center justify-between px-1.5 py-1">
+      <div class="flex items-center gap-2.5">
+        <div class="h-8 w-8 rounded-lg flex items-center justify-center text-sm font-bold shadow-sm" style="background:linear-gradient(135deg,var(--primary),var(--chart-2));color:var(--primary-foreground)">S</div>
+        <div>
+          <div class="text-sm font-semibold tracking-tight leading-tight">Swarm Supply</div>
+          <div class="text-xs text-[var(--muted-foreground)] leading-tight">Wildflour Group</div>
+        </div>
+      </div>
+    </div>
+
+    <nav id="sideNav" class="flex flex-col gap-4"></nav>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="flex-1 min-w-0">
+    <!-- Topbar -->
+    <header class="sticky top-0 z-20 border-b border-[var(--border)] topbar">
+      <div class="flex flex-wrap items-center gap-2.5 px-4 sm:px-6 py-3">
+        <div class="flex items-center gap-1.5">
+          <select id="brandSel" class="inp font-medium" aria-label="Brand"></select>
+          <span class="text-[var(--muted-foreground)] text-xs">/</span>
+          <select id="branchSel" class="inp" aria-label="Branch"></select>
+        </div>
+
+        <div class="hidden xl:flex items-center gap-2 text-xs text-[var(--muted-foreground)] ml-2 pl-3 border-l border-[var(--border)]">
+          <span class="h-2 w-2 rounded-full pulse-dot" style="background:var(--success)"></span>
+          <span>POS synced 2m ago</span>
+          <span>·</span>
+          <span>Fri, Dec 11, 2026</span>
+        </div>
+
+        <div class="ml-auto flex items-center gap-2">
+          <div class="relative">
+            <button id="bell" class="btn relative px-2.5" title="Alerts & notifications">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+              <span id="bellCount" class="absolute -top-1.5 -right-1.5 text-xs leading-4 min-w-4 px-1 rounded-full text-center font-semibold" style="background:var(--error);color:#fff"></span>
+            </button>
+            <div id="notifPop" class="hidden absolute right-0 mt-2 w-80 card p-3 z-40 space-y-2.5"></div>
+          </div>
+
+          <div class="h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold border border-[var(--border)] bg-[var(--card)]" title="J. Reyes · Supply Chain Lead">JR</div>
+        </div>
+      </div>
+      <nav id="mobileNav" class="md:hidden flex gap-1.5 overflow-x-auto whitespace-nowrap px-4 pb-2.5"></nav>
+    </header>
+
+    <div class="max-w-[1400px] mx-auto p-4 sm:p-6 space-y-6">
+
+      <!-- ============ OVERVIEW ============ -->
+      <section id="v-overview" class="view space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Operations Overview</h1>
+            <p class="text-sm text-[var(--muted-foreground)] mt-0.5">Live demand, stock risk, and POS recipe sync for <span class="scopeLbl font-medium text-[var(--foreground)]"></span></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="btn" data-go="planning">Open demand plan</button>
+            <button class="btn btn-p" data-go="po">Review draft POs</button>
+          </div>
+        </div>
+
+        <div id="kpis" class="grid grid-cols-2 lg:grid-cols-5 gap-3.5"></div>
+
+        <div class="grid lg:grid-cols-3 gap-4">
+          <div class="card p-4 sm:p-5 lg:col-span-2 min-w-0">
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 class="font-semibold text-sm">Net sales — actual vs forecast</h2>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5">14-day actuals · 14-day model forecast · shaded band = 80% confidence interval</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)]">
+                <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 rounded" style="background:var(--chart-1)"></span>Actual</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 border-t-2 border-dashed" style="border-color:var(--chart-2)"></span>Forecast</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:var(--warning)"></span>Payday / Holiday</span>
+              </div>
+            </div>
+            <div id="salesChart" class="chart-wrap w-full overflow-x-auto"></div>
+          </div>
+
+          <div class="card p-4 sm:p-5 min-w-0 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="font-semibold text-sm">Priority stock alerts</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">Sorted by lowest days of cover</p>
+              </div>
+              <button class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer" data-go="inventory">View all</button>
+            </div>
+            <div id="alertList" class="space-y-2 flex-1"></div>
+          </div>
+        </div>
+
+        <div class="grid lg:grid-cols-3 gap-4">
+          <div class="card p-4 sm:p-5 min-w-0">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-semibold text-sm">Upcoming demand drivers</h2>
+              <span class="text-xs text-[var(--muted-foreground)]">Next 14 days</span>
+            </div>
+            <div id="driverList" class="space-y-2.5 text-sm"></div>
+          </div>
+
+          <div class="card p-4 sm:p-5 min-w-0">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-semibold text-sm">Recipes awaiting POS sync</h2>
+              <button class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer" data-go="recipes">Manage</button>
+            </div>
+            <div id="syncList" class="space-y-2 text-sm"></div>
+          </div>
+
+          <div class="card p-4 sm:p-5 min-w-0">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-semibold text-sm">Auto-drafted purchase orders</h2>
+              <button class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer" data-go="po">Review all</button>
+            </div>
+            <div id="poMini" class="space-y-2.5 text-sm"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ DEMAND PLANNING ============ -->
+      <section id="v-planning" class="view space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Demand Planning</h1>
+            <p class="text-sm text-[var(--muted-foreground)] mt-0.5">Forecast ingredients from dish sales, recipes and yield, and non-food OPEX from projected guest traffic</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="seg" id="hzSeg">
+              <button data-h="7">7 days</button>
+              <button data-h="14">14 days</button>
+            </div>
+            <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-1">
+              <span>Guest growth</span>
+              <input id="growth" type="number" class="w-12 bg-transparent text-[var(--foreground)] font-medium text-right focus:outline-none tabular-nums" step="1">
+              <span>%</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
+              <input id="evToggle" type="checkbox" class="accent-[var(--primary)]">
+              <span>Event uplift</span>
+            </label>
+            <button class="btn btn-p" id="genPO">Generate POs</button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 border-b border-[var(--border)] text-sm" id="planTabs">
+          <button data-ptab="dishes" class="px-3.5 py-2 -mb-px border-b-2 font-medium transition-colors cursor-pointer">Dish sales</button>
+          <button data-ptab="food" class="px-3.5 py-2 -mb-px border-b-2 font-medium transition-colors cursor-pointer">Food &amp; Ingredients</button>
+          <button data-ptab="opex" class="px-3.5 py-2 -mb-px border-b-2 font-medium transition-colors cursor-pointer">Non-food &amp; OPEX <span class="text-xs text-[var(--muted-foreground)] font-normal ml-1">Guest-driven</span></button>
+        </div>
+
+        <div id="plan-food" class="space-y-5">
+          <div class="card p-3 overflow-x-auto">
+            <div id="calStrip" class="grid gap-1.5" style="grid-template-columns:repeat(14,minmax(62px,1fr))"></div>
+          </div>
+
+          <div class="card min-w-0 overflow-hidden">
+            <div class="flex flex-wrap items-center gap-2.5 p-3.5 border-b border-[var(--border)]">
+              <div class="seg" id="catSeg"></div>
+              <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer select-none ml-1">
+                <input id="onlyAction" type="checkbox" class="accent-[var(--primary)]"> Action needed only
+              </label>
+              <div class="ml-auto flex items-center gap-3">
+                <button id="resetOvr" class="hidden text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">Reset overrides</button>
+                <span class="text-xs text-[var(--muted-foreground)] tabular-nums" id="planSummary"></span>
+              </div>
+            </div>
+            <div class="overflow-x-auto"><table class="tbl" id="planTbl"></table></div>
+          </div>
+
+          <div class="grid lg:grid-cols-5 gap-4" id="planDetail">
+            <div class="card p-4 sm:p-5 lg:col-span-2 min-w-0">
+              <div class="flex items-center justify-between mb-1">
+                <h2 class="font-semibold text-sm">Forecast bridge</h2>
+                <span class="text-xs text-[var(--muted-foreground)]" id="wfUnit"></span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] mb-4" id="wfSub"></p>
+              <div id="waterfall" class="space-y-2.5 text-sm"></div>
+            </div>
+            <div class="card p-4 sm:p-5 lg:col-span-3 min-w-0">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <h2 class="font-semibold text-sm" id="dailyTitle">Daily forecast</h2>
+                <span class="text-xs text-[var(--muted-foreground)]">Amber bars = payday or holiday</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] mb-3" id="dailySub"></p>
+              <div id="dailyChart" class="chart-wrap overflow-x-auto"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="plan-dishes" class="hidden space-y-5">
+          <div class="card min-w-0 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2.5 p-3.5 border-b border-[var(--border)]">
+              <div>
+                <h2 class="font-semibold text-sm">Dish sales plan</h2>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Simulated POS sales. Dishes sold × recipe ÷ yield sets ingredient demand.</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <button id="resetDish" class="btn btn-ghost text-xs">Reset plan</button>
+                <span class="text-xs text-[var(--muted-foreground)] tabular-nums" id="dishSummary"></span>
+              </div>
+            </div>
+            <div class="overflow-x-auto"><table class="tbl" id="dishTbl"></table></div>
+          </div>
+        </div>
+
+        <div id="plan-opex" class="hidden space-y-5">
+          <div class="grid lg:grid-cols-3 gap-4">
+            <div class="card p-4 sm:p-5 lg:col-span-2 min-w-0">
+              <div class="flex items-center justify-between mb-1">
+                <h2 class="font-semibold text-sm">Guest count forecast</h2>
+                <span class="text-xs text-[var(--muted-foreground)]">Avg check ₱1,150</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] mb-3">14-day projected foot traffic including payday &amp; holiday spikes</p>
+              <div id="guestChart" class="chart-wrap overflow-x-auto"></div>
+            </div>
+            <div class="card p-4 sm:p-5 min-w-0 flex flex-col justify-between" id="guestStats"></div>
+          </div>
+          <div class="card overflow-hidden">
+            <div class="overflow-x-auto"><table class="tbl" id="opexTbl"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ INVENTORY ============ -->
+      <section id="v-inventory" class="view space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Inventory &amp; EOQ / ROQ Rules</h1>
+            <p class="text-sm text-[var(--muted-foreground)] mt-0.5">Live EOQ, Reorder Quantity (ROQ), Reorder Point (ROP), and low-stock threshold alerts. Edit inline to recalculate.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-4 text-xs text-[var(--muted-foreground)] card px-3 py-1.5">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-2 rounded-sm" style="background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--chart-2) 65%,transparent) 0 3px,color-mix(in srgb,var(--chart-2) 18%,transparent) 3px 6px)"></span>In transit</span>
+            <span class="flex items-center gap-1.5"><span class="w-0.5 h-3 rounded-full" style="background:var(--error)"></span>Safety stock</span>
+            <span class="flex items-center gap-1.5"><span class="w-0.5 h-3 rounded-full" style="background:var(--warning)"></span>Reorder point (ROP)</span>
+          </div>
+        </div>
+        <div id="invStats" class="grid grid-cols-2 md:grid-cols-4 gap-3.5"></div>
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto"><table class="tbl" id="invTbl"></table></div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">Formulas: <b>EOQ</b> = √(2·D·S / H) where D = annualized forecast demand, S = order cost, H = 25% of unit cost/yr. <b>ROP</b> (threshold alert) = avg daily demand × lead time + safety stock. <b>ROQ</b> (Reorder Quantity) = replenishment order size derived from EOQ, capped by perishable shelf life and net of on-hand + in-transit stock.</p>
+      </section>
+
+      <!-- ============ RECIPES ============ -->
+      <section id="v-recipes" class="view space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Recipes &amp; POS Sync</h1>
+            <p class="text-sm text-[var(--muted-foreground)] mt-0.5">Single source of truth for recipes, food cost, and POS button deductions across all branches.</p>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-medium card px-3 py-2 cursor-pointer select-none">
+            <input type="checkbox" id="autoSync" class="accent-[var(--primary)]">
+            <span>Auto-push to POS on publish</span>
+          </label>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-4">
+          <div class="card lg:col-span-4 min-w-0 overflow-hidden flex flex-col">
+            <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+              <span class="text-sm font-semibold">Menu items</span>
+              <span class="text-xs text-[var(--muted-foreground)]" id="recCount"></span>
+            </div>
+            <div id="recList" class="divide-y divide-[var(--border)]"></div>
+          </div>
+          <div class="lg:col-span-8 space-y-4 min-w-0" id="recDetail"></div>
+        </div>
+      </section>
+
+      <!-- ============ PRODUCTION ============ -->
+      <section id="v-production" class="view space-y-5">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Commissary &amp; Yield</h1>
+          <p class="text-sm text-[var(--muted-foreground)] mt-0.5">Tracks target vs actual yield. Edit the actual yield to see how prep loss changes what you need to buy.</p>
+        </div>
+        <div id="prodStats" class="grid grid-cols-2 md:grid-cols-4 gap-3.5"></div>
+        <div class="grid lg:grid-cols-12 gap-4">
+          <div class="card lg:col-span-7 overflow-hidden">
+            <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+              <span class="text-sm font-semibold">Weekly prep yield performance</span>
+              <span class="text-xs text-[var(--muted-foreground)]">Click a row to inspect stages</span>
+            </div>
+            <div class="overflow-x-auto"><table class="tbl" id="prodTbl"></table></div>
+          </div>
+          <div class="card p-4 sm:p-5 lg:col-span-5 min-w-0">
+            <h2 class="font-semibold text-sm mb-0.5" id="funnelTitle"></h2>
+            <p class="text-xs text-[var(--muted-foreground)] mb-4">Weight retention per 500 g purchased</p>
+            <div id="funnel" class="space-y-3"></div>
+          </div>
+        </div>
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+            <h2 class="font-semibold text-sm">Commissary transfers to branches — tomorrow 6:00 AM</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">Portions and dough follow the dish sales plan</span>
+          </div>
+          <div class="overflow-x-auto"><table class="tbl" id="xferTbl"></table></div>
+        </div>
+      </section>
+
+      <!-- ============ PURCHASE ORDERS ============ -->
+      <section id="v-po" class="view space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Purchase Orders</h1>
+            <p class="text-sm text-[var(--muted-foreground)] mt-0.5">Auto-drafted from demand forecasts &amp; EOQ rules, grouped by supplier.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="btn" id="exportPO">Export CSV</button>
+            <button class="btn btn-p" id="approveAll">Approve all drafts</button>
+          </div>
+        </div>
+        <div id="poStats" class="grid grid-cols-2 md:grid-cols-4 gap-3.5"></div>
+        <div id="poCards" class="grid lg:grid-cols-2 gap-4"></div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="fixed bottom-5 right-5 z-50 card px-4 py-2.5 text-sm font-medium opacity-0 translate-y-2 pointer-events-none flex items-center gap-2"></div>
+
+<script>
+/* ---------------- utilities ---------------- */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const fmt=(n,d=0)=>(+n).toLocaleString('en-PH',{minimumFractionDigits:d,maximumFractionDigits:d});
+const peso=n=>'₱'+fmt(n);
+const pesoK=n=>n>=1e6?'₱'+(n/1e6).toFixed(2)+'M':n>=1e3?'₱'+(n/1e3).toFixed(0)+'k':'₱'+fmt(n);
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const rnd=s=>{const x=Math.sin(s*999.7)*10000;return x-Math.floor(x)};
+const TODAY=new Date(2026,11,11);
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const lbl=d=>`${d.toLocaleString('en',{month:'short'})} ${d.getDate()}`;
+const qd=n=>Math.abs(n)>=100?fmt(n):fmt(n,1);
+const toast=(m,tone='var(--success)')=>{
+  const t=$('#toast');
+  t.innerHTML=`<span class="h-2 w-2 rounded-full" style="background:${tone}"></span><span>${m}</span>`;
+  t.style.opacity=1; t.style.transform='translateY(0)';
+  clearTimeout(t._h); t._h=setTimeout(()=>{t.style.opacity=0;t.style.transform='translateY(8px)'},2400);
+};
+
+/* ---------------- demand drivers ---------------- */
+const DOW=[1.2,0.8,0.85,0.9,1.0,1.25,1.35]; const DOWAVG=sum(DOW)/7;
+const EVENTS={
+ '2026-11-30':{t:'Bonifacio Day + Payday',m:1.30},
+ '2026-12-08':{t:'Immaculate Conception',m:1.25},
+ '2026-12-15':{t:'Payday',m:1.15},
+ '2026-12-24':{t:'Christmas Eve',m:1.45},
+ '2026-12-25':{t:'Christmas Day',m:1.35},
+};
+const mult=(d,ev=true)=>DOW[d.getDay()]/DOWAVG*(ev&&EVENTS[key(d)]?EVENTS[key(d)].m:1);
+const FUT=Array.from({length:14},(_,i)=>addDays(TODAY,i+1));
+const PAST=Array.from({length:14},(_,i)=>addDays(TODAY,i-13));
+
+/* ---------------- master data ---------------- */
+const BRANDS={'Wildflour':1,"George & Onnie's":0.65,'Little Flour':0.6,'Kei Maki':0.5,"Pink's":0.45,'Farmacy':0.3};
+const BRANCHES={'BGC':.22,'Salcedo':.18,'Podium':.15,'Rockwell':.17,'Greenhills':.14,'Alabang':.14};
+const ITEMS=[
+ {id:'chk',n:'Chicken thigh fillet',cat:'Protein',u:'kg',c:320,wk:50,oh:14,oo:0,lt:2,sl:4,sup:'Bounty Fresh'},
+ {id:'tdl',n:'Beef tenderloin',cat:'Protein',u:'kg',c:1450,wk:22,oh:5,oo:6,lt:3,sl:6,sup:'Monterey Meatshop'},
+ {id:'slm',n:'Norwegian salmon',cat:'Protein',u:'kg',c:1100,wk:15,oh:2.5,oo:0,lt:2,sl:3,sup:'Seafood Direct PH'},
+ {id:'btr',n:'Unsalted butter',cat:'Dairy',u:'kg',c:520,wk:40,oh:62,oo:0,lt:4,sl:30,sup:'Anchor Foodservice'},
+ {id:'crm',n:'Heavy cream',cat:'Dairy',u:'L',c:280,wk:45,oh:11,oo:0,lt:3,sl:10,sup:'Anchor Foodservice'},
+ {id:'moz',n:'Mozzarella',cat:'Dairy',u:'kg',c:650,wk:28,oh:12,oo:10,lt:3,sl:21,sup:'Santis Delicatessen'},
+ {id:'par',n:'Parmigiano Reggiano',cat:'Dairy',u:'kg',c:1800,wk:6,oh:7,oo:0,lt:7,sl:60,sup:'Santis Delicatessen'},
+ {id:'egg',n:'Eggs (tray of 30)',cat:'Dairy',u:'tray',c:270,wk:60,oh:28,oo:0,lt:1,sl:14,sup:'Bounty Fresh'},
+ {id:'fl',n:'Bread flour',cat:'Dry goods',u:'kg',c:55,wk:180,oh:640,oo:0,lt:5,sl:120,sup:'Pilmico'},
+ {id:'trf',n:'Truffle oil',cat:'Dry goods',u:'L',c:3200,wk:1.2,oh:3.5,oo:0,lt:10,sl:180,sup:'Santis Delicatessen'},
+ {id:'aru',n:'Arugula',cat:'Produce',u:'kg',c:600,wk:8,oh:0.8,oo:0,lt:1,sl:3,sup:'Benguet Greens Co.'},
+ {id:'avo',n:'Avocado',cat:'Produce',u:'kg',c:220,wk:20,oh:9,oo:0,lt:2,sl:5,sup:'Benguet Greens Co.'},
+ {id:'pot',n:'Potato (Russet)',cat:'Produce',u:'kg',c:95,wk:70,oh:30,oo:0,lt:2,sl:21,sup:'Benguet Greens Co.'},
+];
+const IT=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
+const rules=Object.fromEntries(ITEMS.map(i=>[i.id,{lt:i.lt,ss:1.5,sl:i.sl,S:600,h:.25}]));
+
+const RECIPES=[
+ {id:'r1',n:'Truffle Mushroom Pizza',posCat:'Wood-Fired Pizza',branches:['BGC','Salcedo','Podium','Rockwell','Greenhills','Alabang'],override:{BGC:'Local SKU: +10% truffle'},mods:['Extra Truffle','Gluten-Free Crust','No Arugula'],v:4,by:'Chef Marco R.',when:'2 hours ago',price:780,note:'More mozzarella, arugula topping added, parmesan removed',
+  lines:[{i:'fl',q:.18,p:.18},{i:'moz',q:.14,p:.12},{i:'trf',q:.006,p:.005},{i:'aru',q:.015,p:null},{i:'par',q:0,p:.02},{n:'Mixed mushrooms',u:'kg',c:380,q:.09,p:.09}]},
+ {id:'r2',n:'Steak Frites',posCat:'Mains',branches:['BGC','Salcedo','Podium','Rockwell','Alabang'],override:{Rockwell:'Prime cut +₱150'},mods:['Doneness','Sauce on Side','Sub Salad'],v:6,by:'Chef Ana L.',when:'Yesterday',price:1650,note:'Tenderloin portion 280 → 300 g (5 active branches)',
+  lines:[{i:'tdl',q:.30,p:.28},{i:'pot',q:.25,p:.25},{i:'btr',q:.025,p:.025},{n:'Peppercorn sauce',u:'L',c:420,q:.06,p:.06}]},
+ {id:'r3',n:'Salmon Rice Bowl',posCat:'All-Day Bowls',branches:['BGC','Salcedo','Podium','Greenhills'],override:{},mods:['Brown Rice','Extra Avocado','Spicy Mayo'],v:3,by:'Chef Marco R.',when:'3 days ago',price:690,note:'Swapped heavy cream glaze for avocado (4 active branches)',
+  lines:[{i:'slm',q:.16,p:.16},{i:'avo',q:.06,p:null},{i:'crm',q:0,p:.03},{n:'Japanese rice',u:'kg',c:120,q:.18,p:.18}]},
+ {id:'r4',n:'Plain Croissant',posCat:'Bakery',branches:['BGC','Salcedo','Podium','Rockwell','Greenhills','Alabang'],override:{},mods:['Warmed','Add Butter & Jam'],v:7,by:'Pastry — Liza M.',when:'Last week',price:165,note:'Lamination butter 42 → 45 g',
+  lines:[{i:'fl',q:.06,p:.06},{i:'btr',q:.045,p:.042},{i:'egg',q:.02,p:.02}]},
+ {id:'r5',n:'Eggs Benedict',posCat:'Brunch',branches:['BGC','Salcedo','Rockwell','Greenhills','Alabang'],override:{},mods:['Poached Soft','Sub Smoked Salmon'],v:3,by:'Chef Ana L.',when:'Nov 20',price:520,note:'No changes since last sync',
+  lines:[{i:'egg',q:.07,p:.07},{i:'btr',q:.03,p:.03},{n:'Ham',u:'kg',c:650,q:.06,p:.06},{n:'English muffin',u:'pc',c:22,q:1,p:1}]},
+ {id:'r6',n:'Avocado Toast',posCat:'Brunch',branches:['BGC','Salcedo','Podium','Rockwell'],override:{Salcedo:'Sourdough rye sub'},mods:['Add Poached Egg','Chili Flakes'],v:2,by:'Chef Marco R.',when:'Nov 28',price:420,note:'No changes since last sync',
+  lines:[{i:'avo',q:.12,p:.12},{i:'egg',q:.035,p:.035},{n:'Sourdough slice',u:'pc',c:18,q:2,p:2}]},
+];
+const BR=Object.keys(BRANCHES);
+const sync={
+ r1:{BGC:'synced',Salcedo:'synced',Podium:'pending',Rockwell:'pending',Greenhills:'pending',Alabang:'pending'},
+ r2:{BGC:'synced',Salcedo:'synced',Podium:'failed',Rockwell:'synced',Greenhills:'synced',Alabang:'synced'},
+ r3:{BGC:'pending',Salcedo:'pending',Podium:'pending',Rockwell:'pending',Greenhills:'pending',Alabang:'pending'},
+ r4:{BGC:'synced',Salcedo:'synced',Podium:'synced',Rockwell:'synced',Greenhills:'synced',Alabang:'synced'},
+ r5:{BGC:'synced',Salcedo:'synced',Podium:'synced',Rockwell:'synced',Greenhills:'synced',Alabang:'synced'},
+ r6:{BGC:'synced',Salcedo:'synced',Podium:'synced',Rockwell:'synced',Greenhills:'synced',Alabang:'synced'},
+};
+
+const PROD=[
+ {item:'tdl',n:'Tenderloin portion (300 g)',raw:'Beef tenderloin',in:24,u:'kg',th:.65,ac:.60,c:1450,out:'portions',per:.3,
+  funnel:[['Purchased',500],['After trimming',430],['After cooking',325],['Portioned',300]]},
+ {n:'Braised short rib',raw:'Bone-in short rib',in:40,u:'kg',th:.55,ac:.52,c:780,out:'kg',per:1,
+  funnel:[['Purchased',500],['Deboned',360],['After braising',260],['Portioned',255]]},
+ {item:'slm',n:'Salmon portion (160 g)',raw:'Norwegian salmon',in:16,u:'kg',th:.82,ac:.78,c:1100,out:'portions',per:.16,
+  funnel:[['Purchased',500],['Skinned & pin-boned',420],['Portioned',390]]},
+ {n:'Pizza dough ball (250 g)',raw:'Bread flour + water',in:110,u:'kg',th:1.62,ac:1.60,c:55,out:'pcs',per:.25,
+  funnel:[['Flour',500],['Dough (hydrated)',810],['Divided',800]]},
+ {n:'Croissant dough (laminated)',raw:'Flour, butter, eggs',in:65,u:'kg',th:.98,ac:.97,c:210,out:'kg',per:1,
+  funnel:[['Raw inputs',500],['Laminated',492],['Shaped',485]]},
+ {n:'Tomato sauce base',raw:'San Marzano tomatoes',in:60,u:'kg',th:.85,ac:.86,c:180,out:'L',per:1,
+  funnel:[['Purchased',500],['Reduced',430]]},
+];
+const OPEX=[
+ {n:'Table napkins (pack of 100)',u:'pack',r:6,oh:85,c:95,sup:'Uniprint Supply'},
+ {n:'Kraft takeout boxes',u:'pc',r:18,oh:2400,c:14,sup:'Uniprint Supply'},
+ {n:'Paper cups 12 oz',u:'pc',r:22,oh:5200,c:6,sup:'Uniprint Supply'},
+ {n:'Wooden cutlery sets',u:'set',r:15,oh:900,c:5,sup:'Uniprint Supply'},
+ {n:'Dishwashing detergent',u:'L',r:0.8,oh:60,c:160,sup:'CleanPro PH'},
+ {n:'Sanitizer concentrate',u:'L',r:0.35,oh:18,c:240,sup:'CleanPro PH'},
+ {n:'Nitrile gloves (box of 100)',u:'box',r:0.5,oh:22,c:380,sup:'CleanPro PH'},
+];
+
+/* ---------------- dish sales -> recipe -> yield ---------------- */
+/* Simulated POS units sold last week (Wildflour). Replace with real POS exports.
+   Branches not serving a dish hold an estimate, used only if the dish is enabled there. */
+const byBr=a=>Object.fromEntries(BR.map((b,i)=>[b,a[i]]));
+const SOLD={
+ r1:byBr([34,30,24,38,28,26]), r2:byBr([12,7,5,8,4,3]), r3:byBr([16,14,12,8,8,6]),
+ r4:byBr([110,70,60,75,50,55]), r5:byBr([48,36,20,50,30,36]), r6:byBr([34,30,18,28,12,14]),
+};
+/* What was true last week: previous recipe version, menu and yield. Never changes when you edit. */
+const BASE=Object.fromEntries(RECIPES.map(r=>[r.id,{branches:[...r.branches],q:r.lines.map(l=>l.p||0)}]));
+const YIELD0=Object.fromEntries(PROD.filter(p=>p.item).map(p=>[p.item,p.ac]));
+const yieldOf=id=>{const p=PROD.find(x=>x.item===id);return p?p.ac:1};
+const inScope=b=>state.branch==='All branches'||state.branch===b;
+const unitsWk=(id,branches)=>BRANDS[state.brand]*sum(branches.filter(inScope).map(b=>SOLD[id][b]));
+const dishAdj=id=>state.dishAdj[id]??1;
+/* Weekly raw quantity of one ingredient, adding one change at a time so the bridge can explain each. */
+function linkedWk(id){
+  const t={last:0,recipe:0,menu:0,yld:0,plan:0}, y0=YIELD0[id]||1, y=yieldOf(id);
+  RECIPES.forEach(r=>r.lines.forEach((l,k)=>{
+    if(l.i!==id) return;
+    const B=BASE[r.id], u0=unitsWk(r.id,B.branches), u=unitsWk(r.id,r.branches);
+    t.last+=u0*B.q[k]/y0; t.recipe+=u0*l.q/y0; t.menu+=u*l.q/y0; t.yld+=u*l.q/y; t.plan+=u*dishAdj(r.id)*l.q/y;
+  }));
+  return t;
+}
+/* Usage last week that the modelled dishes don't explain. Stays on the usage baseline. */
+function otherWk(it){
+  const all=sum(RECIPES.map(r=>sum(r.lines.map((l,k)=>l.i===it.id?sum(BASE[r.id].branches.map(b=>SOLD[r.id][b]))*BASE[r.id].q[k]/(YIELD0[it.id]||1):0))));
+  return Math.max(0,it.wk-all)*scale();
+}
+const lastMult=()=>sum(PAST.slice(-7).map(d=>mult(d,true)));
+const horizonMult=H=>sum(FUT.slice(0,H).map(d=>mult(d,state.events)))*(1+state.growth/100);
+function dishRow(r){
+  const last=unitsWk(r.id,BASE[r.id].branches);
+  const model=unitsWk(r.id,r.branches)/lastMult()*horizonMult(state.horizon);
+  return {r,last,model,fc:model*dishAdj(r.id)};
+}
+const dishTomorrow=(id,b)=>recById(id).branches.includes(b)?BRANDS[state.brand]*SOLD[id][b]*dishAdj(id)/lastMult()*mult(FUT[0],state.events)*(1+state.growth/100):0;
+
+/* ---------------- state ---------------- */
+const state={
+  view:'overview', planTab:'food', brand:'Wildflour', branch:'All branches',
+  horizon:7, growth:3, events:true, cat:'All', onlyAction:false,
+  sortBy:null, sortDir:1, sel:'chk',
+  recipe:'r1', editRec:false, autoSync:true,
+  overrides:{}, dishAdj:{}, po:{}, prodSel:0, notifOpen:false
+};
+const scale=()=>BRANDS[state.brand]*(state.branch==='All branches'?1:BRANCHES[state.branch]);
+const scopeLabel=()=>`${state.brand} · ${state.branch==='All branches'?'all 6 branches':state.branch}`;
+
+/* ---------------- core calc ---------------- */
+function calc(it){
+  const s=scale(), r=rules[it.id], g=1+state.growth/100, H=state.horizon;
+  const L=linkedWk(it.id), other=otherWk(it);
+  const lw=other+L.last, lastM=lastMult();
+  const base=(other+L.plan)/lastM, linkShare=L.plan/((other+L.plan)||1);
+  const dailyNoG=FUT.map(d=>base*mult(d,state.events));
+  const daily=dailyNoG.map(x=>x*g);
+  const model=sum(daily.slice(0,H));
+  const ov=state.overrides[it.id];
+  const fc=(ov!=null&&ov!=='')?+ov:model;
+  const avgD=fc/H;
+  const oh=it.oh*s, oo=it.oo*s;
+  const safety=avgD*r.ss, rop=avgD*r.lt+safety;
+  const eoq=Math.sqrt(2*avgD*365*r.S/(it.c*r.h));
+  const maxStock=avgD*Math.min(r.sl,21);
+  const cover=oh/avgD;
+  const need=avgD*(r.lt+7)+safety-oh-oo;
+  let sug=0; if(oh+oo<=rop||need>0) sug=Math.max(need,Math.min(eoq,avgD*r.sl));
+  sug=sug>0?Math.ceil(sug*2)/2:0;
+  let status='OK';
+  if(oh<=safety) status='Critical'; else if(oh+oo<=rop) status='Reorder'; else if(oh>maxStock) status='Overstock';
+  const excess=Math.max(0,oh-maxStock);
+  const base7=base*7, baseH=base*H;
+  const dowH=sum(FUT.slice(0,H).map(d=>base*DOW[d.getDay()]/DOWAVG))-baseH;
+  const evH=sum(dailyNoG.slice(0,H))-baseH-dowH;
+  const grH=model-sum(dailyNoG.slice(0,H));
+  return {lw,base,daily,model,fc,avgD,oh,oo,safety,rop,eoq,maxStock,cover,sug,status,excess,
+    linkShare,
+    wf:{lw,evRemoved:lw/lastM*7-lw,recipe:(L.recipe-L.last)/lastM*7,menu:(L.menu-L.recipe)/lastM*7,yld:(L.yld-L.menu)/lastM*7,plan:(L.plan-L.yld)/lastM*7,hz:baseH-base7,dow:dowH,ev:evH,gr:grH,ov:fc-model}};
+}
+const allRows=()=>ITEMS.map(it=>({it,...calc(it)}));
+const STATUS={Critical:'var(--error)',Reorder:'var(--warning)',OK:'var(--success)',Overstock:'var(--chart-3)'};
+const badge=(label,color)=>`<span class="badge" style="--c:${color}"><span class="badge-dot"></span>${label}</span>`;
+const chip=s=>badge(s,STATUS[s]);
+
+function salesSeries(){
+  const s=scale(), base=1.85e6*s, g=1+state.growth/100;
+  const hist=PAST.map((d,i)=>base*mult(d,true)*(1+(rnd(i+1)-.5)*.12));
+  const model=PAST.map(d=>base*mult(d,true));
+  const fc=FUT.map(d=>base*mult(d,state.events)*g);
+  const mape=sum(hist.map((h,i)=>Math.abs(h-model[i])/h))/hist.length;
+  return {hist,fc,acc:100-mape*100};
+}
+
+/* ---------------- charts with interactive tooltips ---------------- */
+function attachTooltips(container){
+  const tip=container.querySelector('.chart-tip'); if(!tip) return;
+  container.querySelectorAll('[data-tip]').forEach(el=>{
+    el.addEventListener('mouseenter',()=>{
+      tip.innerHTML=el.dataset.tip;
+      const r=el.getBoundingClientRect(), cr=container.getBoundingClientRect();
+      const left=Math.max(70,Math.min(cr.width-70,r.left-cr.left+r.width/2));
+      const top=Math.max(46,r.top-cr.top);
+      tip.style.left=left+'px'; tip.style.top=top+'px';
+      tip.classList.add('show');
+    });
+    el.addEventListener('mouseleave',()=>tip.classList.remove('show'));
+  });
+}
+
+function lineChart({hist,fc,dates,fmtY,H=248}){
+  const W=820,pl=58,pr=14,pt=20,pb=30,n=hist.length+fc.length;
+  const max=Math.max(...hist,...fc.map(v=>v*1.12))*1.05;
+  const x=i=>pl+i/(n-1)*(W-pl-pr), y=v=>pt+(1-v/max)*(H-pt-pb), step=(W-pl-pr)/(n-1);
+  const h0=hist.length;
+  let o=`<defs>
+    <linearGradient id="gAct" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--chart-1)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--chart-1)" stop-opacity="0"/></linearGradient>
+  </defs>`;
+  for(let k=0;k<=4;k++){
+    const v=max*k/4;
+    o+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-dasharray="${k? '3 3':''}" opacity=".75"/>
+        <text x="${pl-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">${fmtY(v)}</text>`;
+  }
+  dates.forEach((d,i)=>{
+    const e=EVENTS[key(d)];
+    if(e) o+=`<rect x="${x(i)-step/2}" y="${pt}" width="${step}" height="${H-pt-pb}" fill="var(--warning)" opacity=".09" rx="3"/>
+              <circle cx="${x(i)}" cy="${pt+5}" r="3.5" fill="var(--warning)"/>`;
+  });
+  const histPts=hist.map((v,i)=>`${x(i)},${y(v)}`).join(' ');
+  o+=`<polygon points="${x(0)},${H-pb} ${histPts} ${x(h0-1)},${H-pb}" fill="url(#gAct)"/>`;
+  const up=fc.map((v,i)=>`${x(h0+i)},${y(v*(1.045+i*.004))}`), lo=fc.map((v,i)=>`${x(h0+i)},${y(v*(.955-i*.004))}`).reverse();
+  o+=`<polygon points="${x(h0-1)},${y(hist[h0-1])} ${up.join(' ')} ${lo.join(' ')}" fill="var(--chart-2)" opacity=".15"/>`;
+  o+=`<polyline points="${histPts}" fill="none" stroke="var(--chart-1)" stroke-width="2.4" stroke-linejoin="round"/>`;
+  o+=`<polyline points="${x(h0-1)},${y(hist[h0-1])} ${fc.map((v,i)=>`${x(h0+i)},${y(v)}`).join(' ')}" fill="none" stroke="var(--chart-2)" stroke-width="2.4" stroke-dasharray="5 4" stroke-linejoin="round"/>`;
+  o+=`<line x1="${x(h0-1)}" x2="${x(h0-1)}" y1="${pt}" y2="${H-pb}" stroke="var(--muted-foreground)" stroke-dasharray="2 3" opacity=".8"/>
+      <text x="${x(h0-1)+5}" y="${pt+14}" font-size="12" font-weight="500" fill="var(--muted-foreground)">Today</text>`;
+  [...hist,...fc].forEach((v,i)=>{
+    const d=dates[i], e=EVENTS[key(d)], isF=i>=h0;
+    const tip=`<div class='font-semibold'>${DN[d.getDay()]}, ${lbl(d)}</div><div class='text-[var(--muted-foreground)]'>${isF?'Forecast':'Actual'}: <span class='text-[var(--foreground)] font-medium tabular-nums'>${fmtY(v,true)}</span></div>${e?`<div style='color:var(--warning)'>★ ${e.t} (+${Math.round((e.m-1)*100)}%)</div>`:''}`;
+    o+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${isF?'var(--chart-2)':'var(--chart-1)'}" opacity="${e||i===h0-1?1:0}"/>`;
+    o+=`<rect x="${x(i)-step/2}" y="${pt}" width="${step}" height="${H-pt-pb}" fill="transparent" style="cursor:crosshair" data-tip="${tip.replace(/"/g,'&quot;')}"/>`;
+  });
+  dates.forEach((d,i)=>{if(i%3===0||i===dates.length-1)o+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">${lbl(d)}</text>`});
+  return `<div class="chart-tip"></div><svg viewBox="0 0 ${W} ${H}" class="w-full" style="min-width:560px">${o}</svg>`;
+}
+
+function barChart({vals,dates,fmtY,H=210,hl=true,color='var(--chart-1)'}){
+  const W=760,pl=52,pr=10,pt=16,pb=30,n=vals.length,max=Math.max(...vals)*1.16;
+  const avg=sum(vals)/n;
+  const bw=(W-pl-pr)/n, y=v=>pt+(1-v/max)*(H-pt-pb);
+  let o='';
+  for(let k=0;k<=3;k++){
+    const v=max*k/3;
+    o+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-dasharray="${k?'3 3':''}" opacity=".75"/>
+        <text x="${pl-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">${fmtY(v)}</text>`;
+  }
+  o+=`<line x1="${pl}" x2="${W-pr}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--muted-foreground)" stroke-dasharray="4 3" opacity=".65"/>`;
+  vals.forEach((v,i)=>{
+    const d=dates[i], e=EVENTS[key(d)], x=pl+i*bw+bw*.16, w=bw*.68, h=Math.max(2,H-pb-y(v));
+    const fill=hl&&e&&state.events?'var(--warning)':color;
+    const tip=`<div class='font-semibold'>${DN[d.getDay()]}, ${lbl(d)}</div><div class='tabular-nums'>${fmtY(v,true)}</div>${e?`<div style='color:var(--warning)'>★ ${e.t}</div>`:''}`;
+    o+=`<rect x="${x}" y="${y(v)}" width="${w}" height="${h}" rx="4" fill="${fill}" opacity="${i<state.horizon?0.92:0.38}" style="cursor:pointer" data-tip="${tip.replace(/"/g,'&quot;')}"/>`;
+    o+=`<text x="${x+w/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">${i%2===0?d.getDate():''}</text>`;
+  });
+  return `<div class="chart-tip"></div><svg viewBox="0 0 ${W} ${H}" class="w-full" style="min-width:480px">${o}</svg>`;
+}
+
+const kpi=(l,v,sub,tone,go)=>`
+  <div class="card ${go?'card-hover cursor-pointer':''} p-4 min-w-0 flex flex-col justify-between" ${go?`data-go="${go}"`:''}>
+    <div class="flex items-center justify-between gap-2">
+      <div class="text-xs font-medium text-[var(--muted-foreground)] truncate">${l}</div>
+      ${go?`<svg class="ico text-[var(--muted-foreground)] opacity-60" style="width:13px;height:13px" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg>`:''}
+    </div>
+    <div class="text-2xl font-semibold tracking-tight tabular-nums mt-1.5" ${tone?`style="color:${tone}"`:''}>${v}</div>
+    <div class="text-xs text-[var(--muted-foreground)] mt-1 truncate">${sub}</div>
+  </div>`;
+
+/* ---------------- dish artwork (editorial SVG thumbnails) ---------------- */
+const DISH_ART={
+ r1:`<svg viewBox="0 0 120 120" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg">
+  <defs><radialGradient id="bg1" cx="50%" cy="45%" r="70%"><stop offset="0%" stop-color="#3c2f27"/><stop offset="100%" stop-color="#1e1714"/></radialGradient>
+  <radialGradient id="crust" cx="45%" cy="40%" r="55%"><stop offset="0%" stop-color="#e8b878"/><stop offset="80%" stop-color="#c48341"/><stop offset="100%" stop-color="#8c4f21"/></radialGradient></defs>
+  <rect width="120" height="120" fill="url(#bg1)"/>
+  <circle cx="60" cy="62" r="46" fill="#000" opacity=".32"/>
+  <circle cx="60" cy="60" r="44" fill="url(#crust)"/>
+  <circle cx="60" cy="60" r="36" fill="#f3e3c3"/>
+  <circle cx="48" cy="48" r="10" fill="#fff6df" opacity=".85"/><circle cx="72" cy="54" r="11" fill="#fff6df" opacity=".85"/><circle cx="55" cy="73" r="10" fill="#fff6df" opacity=".85"/>
+  <g fill="#6b5142"><ellipse cx="45" cy="52" rx="6" ry="3.5" transform="rotate(-25 45 52)"/><ellipse cx="72" cy="48" rx="6.5" ry="3.5" transform="rotate(20 72 48)"/><ellipse cx="64" cy="70" rx="6" ry="3.5" transform="rotate(-10 64 70)"/><ellipse cx="46" cy="70" rx="5.5" ry="3" transform="rotate(30 46 70)"/><ellipse cx="76" cy="66" rx="5" ry="3" transform="rotate(-35 76 66)"/></g>
+  <g fill="#4d7c3f"><path d="M56 54c4-5 11-4 12 1-5 4-10 3-12-1z"/><path d="M48 62c-5-3-4-10 1-11 4 4 3 9-1 11z"/><path d="M62 64c5-2 9 3 7 8-5 0-8-4-7-8z"/><path d="M58 43c3-4 8-3 8 2-4 2-7 1-8-2z"/></g>
+  <circle cx="60" cy="60" r="44" fill="none" stroke="#3a2110" stroke-width="2" stroke-dasharray="6 14" opacity=".45"/>
+ </svg>`,
+ r2:`<svg viewBox="0 0 120 120" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg">
+  <defs><radialGradient id="bg2" cx="50%" cy="40%" r="70%"><stop offset="0%" stop-color="#2f2a28"/><stop offset="100%" stop-color="#171413"/></radialGradient>
+  <linearGradient id="steak" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c3626"/><stop offset="50%" stop-color="#9e4332"/><stop offset="100%" stop-color="#582218"/></linearGradient></defs>
+  <rect width="120" height="120" fill="url(#bg2)"/>
+  <circle cx="60" cy="62" r="46" fill="#000" opacity=".35"/>
+  <circle cx="60" cy="60" r="44" fill="#ece8e1"/><circle cx="60" cy="60" r="37" fill="#f7f4ee"/>
+  <g fill="#e5b34b" stroke="#c88d28" stroke-width=".6">
+    <rect x="64" y="34" width="5" height="28" rx="2" transform="rotate(14 66 48)"/><rect x="70" y="36" width="5" height="29" rx="2" transform="rotate(24 72 50)"/>
+    <rect x="76" y="40" width="5" height="27" rx="2" transform="rotate(8 78 53)"/><rect x="67" y="45" width="5" height="26" rx="2" transform="rotate(-12 69 58)"/>
+    <rect x="75" y="49" width="5" height="25" rx="2" transform="rotate(32 77 61)"/>
+  </g>
+  <g transform="rotate(-18 46 66)">
+    <rect x="26" y="52" width="38" height="10" rx="5" fill="url(#steak)"/><rect x="29" y="54.5" width="32" height="5" rx="2.5" fill="#c95a52" opacity=".7"/>
+    <rect x="28" y="64" width="38" height="10" rx="5" fill="url(#steak)"/><rect x="31" y="66.5" width="32" height="5" rx="2.5" fill="#c95a52" opacity=".7"/>
+    <rect x="31" y="76" width="34" height="9" rx="4.5" fill="url(#steak)"/>
+  </g>
+  <circle cx="52" cy="58" r="6" fill="#f3d87a"/><circle cx="51" cy="57" r="1.3" fill="#4f7a38"/><circle cx="54" cy="60" r="1.2" fill="#4f7a38"/>
+  <circle cx="77" cy="78" r="10" fill="#d9d2c5"/><circle cx="77" cy="78" r="7.5" fill="#5e3e28"/>
+ </svg>`,
+ r3:`<svg viewBox="0 0 120 120" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg">
+  <defs><radialGradient id="bg3" cx="50%" cy="45%" r="70%"><stop offset="0%" stop-color="#25343b"/><stop offset="100%" stop-color="#131c20"/></radialGradient>
+  <linearGradient id="salm" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f28c5c"/><stop offset="100%" stop-color="#d45d36"/></linearGradient></defs>
+  <rect width="120" height="120" fill="url(#bg3)"/>
+  <circle cx="60" cy="62" r="45" fill="#000" opacity=".35"/>
+  <circle cx="60" cy="60" r="43" fill="#3a444d"/><circle cx="60" cy="60" r="37" fill="#f5f3ec"/>
+  <g fill="#e3dfd3"><circle cx="48" cy="44" r="2.2"/><circle cx="56" cy="41" r="2.2"/><circle cx="65" cy="43" r="2.2"/><circle cx="42" cy="53" r="2.2"/><circle cx="75" cy="52" r="2.2"/><circle cx="52" cy="80" r="2.2"/><circle cx="64" cy="82" r="2.2"/></g>
+  <g transform="rotate(-12 46 56)">
+    <rect x="28" y="42" width="36" height="24" rx="7" fill="url(#salm)"/>
+    <path d="M32 48h28M32 54h28M32 60h28" stroke="#ffd1b8" stroke-width="1.4" opacity=".6"/>
+  </g>
+  <g fill="#7bb652" stroke="#3f6e29" stroke-width="1">
+    <path d="M62 56c10-6 21-1 22 9-10 4-19 0-22-9z"/><path d="M58 64c11-4 20 2 20 11-10 3-18-2-20-11z"/><path d="M52 70c10-2 18 4 17 12-9 2-16-4-17-12z"/>
+  </g>
+  <g fill="#2b2623"><circle cx="46" cy="52" r="1.1"/><circle cx="52" cy="57" r="1.1"/><circle cx="41" cy="58" r="1.1"/><circle cx="70" cy="64" r="1.1"/></g>
+ </svg>`,
+ r4:`<svg viewBox="0 0 120 120" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg">
+  <defs><radialGradient id="bg4" cx="50%" cy="45%" r="70%"><stop offset="0%" stop-color="#443222"/><stop offset="100%" stop-color="#21170f"/></radialGradient>
+  <linearGradient id="cr" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f3c677"/><stop offset="55%" stop-color="#d98e38"/><stop offset="100%" stop-color="#9e5919"/></linearGradient></defs>
+  <rect width="120" height="120" fill="url(#bg4)"/>
+  <circle cx="60" cy="62" r="44" fill="#000" opacity=".28"/>
+  <circle cx="60" cy="60" r="42" fill="#f3eee6"/>
+  <path d="M24 74c8-28 30-42 54-36 12 3 18 14 14 26-5 14-20 10-32 10s-24 14-36 0z" fill="url(#cr)"/>
+  <path d="M40 48c7 6 10 16 8 26M56 42c6 8 8 18 6 28M72 43c5 8 6 16 4 24" stroke="#854510" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".65"/>
+  <path d="M45 45c6 5 8 13 7 22M61 42c5 6 7 14 5 22" stroke="#ffe1a8" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".7"/>
+ </svg>`,
+ r5:`<svg viewBox="0 0 120 120" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg">
+  <defs><radialGradient id="bg5" cx="50%" cy="45%" r="70%"><stop offset="0%" stop-color="#3a3328"/><stop offset="100%" stop-color="#1c1813"/></radialGradient>
+  <radialGradient id="holl" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#ffe787"/><stop offset="100%" stop-color="#ebb434"/></radialGradient></defs>
+  <rect width="120" height="120" fill="url(#bg5)"/>
+  <circle cx="60" cy="62" r="45" fill="#000" opacity=".32"/>
+  <circle cx="60" cy="60" r="43" fill="#f4f1ea"/>
+  <circle cx="44" cy="64" r="19" fill="#c78d4e"/><circle cx="76" cy="56" r="19" fill="#c78d4e"/>
+  <ellipse cx="44" cy="63" rx="17" ry="14" fill="#d97268"/><ellipse cx="76" cy="55" rx="17" ry="14" fill="#d97268"/>
+  <ellipse cx="44" cy="61" rx="14" ry="12" fill="#fffdf7"/><ellipse cx="76" cy="53" rx="14" ry="12" fill="#fffdf7"/>
+  <path d="M31 61c2-11 24-11 26 0 1 6-6 9-13 9s-14-3-13-9z" fill="url(#holl)"/>
+  <path d="M63 53c2-11 24-11 26 0 1 6-6 9-13 9s-14-3-13-9z" fill="url(#holl)"/>
+  <g stroke="#4a8034" stroke-width="1.6" stroke-linecap="round"><path d="M40 58l4-2M46 61l3 2M72 51l4-2M78 54l3 2"/></g>
+ </svg>`,
+ r6:`<svg viewBox="0 0 120 120" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg">
+  <defs><radialGradient id="bg6" cx="50%" cy="45%" r="70%"><stop offset="0%" stop-color="#2c372b"/><stop offset="100%" stop-color="#151b14"/></radialGradient></defs>
+  <rect width="120" height="120" fill="url(#bg6)"/>
+  <circle cx="60" cy="62" r="45" fill="#000" opacity=".32"/>
+  <circle cx="60" cy="60" r="43" fill="#ebe6dc"/>
+  <path d="M28 74c-3-22 8-40 32-40s35 18 32 40c-2 10-12 12-32 12s-30-2-32-12z" fill="#9c6230"/>
+  <path d="M33 72c-2-18 7-33 27-33s29 15 27 33c-2 8-10 9-27 9s-25-1-27-9z" fill="#e5c79a"/>
+  <g fill="#7bb84f" stroke="#457526" stroke-width="1">
+    <ellipse cx="47" cy="54" rx="11" ry="6" transform="rotate(-22 47 54)"/><ellipse cx="55" cy="59" rx="12" ry="6" transform="rotate(-18 55 59)"/>
+    <ellipse cx="63" cy="64" rx="12" ry="6" transform="rotate(-14 63 64)"/><ellipse cx="71" cy="69" rx="11" ry="6" transform="rotate(-10 71 69)"/>
+  </g>
+  <circle cx="58" cy="58" r="10" fill="#fffdf6"/><circle cx="59" cy="58" r="5" fill="#f5b324"/>
+  <g fill="#c93624"><circle cx="48" cy="64" r="1.2"/><circle cx="68" cy="56" r="1.2"/><circle cx="53" cy="51" r="1.2"/><circle cx="66" cy="70" r="1.2"/></g>
+ </svg>`
+};
+const dishThumb=(id,cls='w-10 h-10 rounded-lg')=>`<div class="${cls} overflow-hidden shrink-0 border border-[var(--border)]">${DISH_ART[id]||''}</div>`;
+
+/* ---------------- recipe helpers ---------------- */
+const line=l=>l.i?{name:IT[l.i].n,u:IT[l.i].u,c:IT[l.i].c,q:l.q,p:l.p}:{name:l.n,u:l.u,c:l.c,q:l.q,p:l.p};
+const recCost=(r,prev)=>sum(r.lines.map(l=>{const x=line(l);return (prev?(x.p||0):x.q)*x.c}));
+const recById=id=>RECIPES.find(r=>r.id===id);
+const activeBr=id=>recById(id).branches;
+const syncCount=id=>activeBr(id).filter(b=>sync[id][b]==='synced').length;
+
+/* ---------------- PO builder ---------------- */
+function buildPOs(){
+  const rows=allRows().filter(r=>r.sug>0), g={};
+  rows.forEach(r=>{(g[r.it.sup]=g[r.it.sup]||[]).push(r)});
+  return Object.entries(g).map(([sup,ls])=>({
+    sup, ls, total:sum(ls.map(r=>r.sug*r.it.c)),
+    lt:Math.max(...ls.map(r=>rules[r.it.id].lt)),
+    status:state.po[sup]||'draft',
+    urgent:ls.some(r=>r.status==='Critical')
+  }));
+}
+
+/* ================= RENDERERS ================= */
+function renderOverview(){
+  const rows=allRows(), S=salesSeries();
+  const next7=sum(S.fc.slice(0,7)), last7=sum(S.hist.slice(-7)), d=(next7/last7-1)*100;
+  const re=rows.filter(r=>r.status==='Critical'||r.status==='Reorder');
+  const crit=rows.filter(r=>r.status==='Critical').length;
+  const overVal=sum(rows.map(r=>r.excess*r.it.c));
+  const tot=sum(RECIPES.map(r=>r.branches.length)), ok=sum(RECIPES.map(r=>syncCount(r.id)));
+  $('#kpis').innerHTML=
+    kpi('Forecast sales · 7d',pesoK(next7),`${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}% vs prior 7d`,null,'planning')+
+    kpi('Model accuracy (14d)',S.acc.toFixed(1)+'%','Backtest MAPE on net sales','var(--success)','planning')+
+    kpi('Items to reorder',re.length,`${crit} critical · below safety`,re.length?'var(--warning)':null,'inventory')+
+    kpi('Overstock value',pesoK(overVal),'Tied up above max cover',overVal>0?'var(--chart-3)':null,'inventory')+
+    kpi('POS recipe sync',`${ok}/${tot}`,`${tot-ok} branch buttons behind`,ok<tot?'var(--warning)':'var(--success)','recipes');
+
+  const sc=$('#salesChart');
+  sc.innerHTML=lineChart({hist:S.hist,fc:S.fc,dates:[...PAST,...FUT],fmtY:(v,f)=>f?peso(v):pesoK(v)});
+  attachTooltips(sc);
+
+  const al=re.sort((a,b)=>a.cover-b.cover).slice(0,5);
+  $('#alertList').innerHTML=al.length?al.map(r=>`
+    <div class="flex items-center gap-3 p-2.5 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] transition-colors">
+      <span class="h-2.5 w-2.5 rounded-full flex-none" style="background:${STATUS[r.status]}"></span>
+      <div class="min-w-0 flex-1">
+        <div class="text-sm font-medium truncate">${r.it.n}</div>
+        <div class="text-xs text-[var(--muted-foreground)] tabular-nums">${qd(r.oh)} ${r.it.u} on hand · ${r.cover.toFixed(1)}d cover</div>
+      </div>
+      <button class="btn text-xs py-1 px-2.5" data-go="po">Order ${qd(r.sug)}</button>
+    </div>`).join(''):'<div class="text-sm text-[var(--muted-foreground)] py-6 text-center">All items are above reorder point.</div>';
+
+  $('#driverList').innerHTML=FUT.filter(d=>EVENTS[key(d)]).map(d=>{
+    const e=EVENTS[key(d)];
+    return `<div class="flex items-center justify-between gap-2 p-2 rounded-lg" style="background:color-mix(in srgb,var(--warning) 7%,transparent)">
+      <div><div class="font-medium text-sm">${e.t}</div><div class="text-xs text-[var(--muted-foreground)]">${DN[d.getDay()]}, ${lbl(d)}</div></div>
+      ${badge('+'+Math.round((e.m-1)*100)+'%','var(--warning)')}
+    </div>`;
+  }).join('')+`
+    <div class="flex items-center justify-between gap-2 p-2 rounded-lg border border-[var(--border)]">
+      <div><div class="font-medium text-sm">Guest count trend</div><div class="text-xs text-[var(--muted-foreground)]">Baseline traffic adjustment</div></div>
+      ${badge((state.growth>=0?'+':'')+state.growth+'%','var(--chart-2)')}
+    </div>`;
+
+  const pend=RECIPES.filter(r=>syncCount(r.id)<r.branches.length);
+  $('#syncList').innerHTML=pend.length?pend.map(r=>{
+    const failed=r.branches.some(b=>sync[r.id][b]==='failed');
+    return `<button class="w-full text-left flex items-center gap-3 p-2 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] transition-colors cursor-pointer" data-rec="${r.id}">
+      ${dishThumb(r.id,'w-9 h-9 rounded-md')}
+      <div class="min-w-0 flex-1"><div class="font-medium text-sm truncate">${r.n} <span class="text-xs text-[var(--muted-foreground)] font-normal">v${r.v}</span></div>
+      <div class="text-xs text-[var(--muted-foreground)] truncate">${r.note}</div></div>
+      ${badge(failed?'1 failed':`${syncCount(r.id)}/${r.branches.length}`,failed?'var(--error)':'var(--warning)')}
+    </button>`;
+  }).join(''):'<div class="text-sm text-[var(--muted-foreground)] py-4">All POS buttons are synced.</div>';
+
+  const pos=buildPOs();
+  $('#poMini').innerHTML=pos.length?pos.map(p=>`
+    <div class="flex items-center justify-between gap-2 p-2 rounded-lg border border-[var(--border)]">
+      <div class="min-w-0">
+        <div class="font-medium text-sm truncate">${p.sup}</div>
+        <div class="text-xs text-[var(--muted-foreground)]">${p.ls.length} items · due ${lbl(addDays(TODAY,p.lt))}</div>
+      </div>
+      <div class="text-right">
+        <div class="text-sm font-semibold tabular-nums">${peso(p.total)}</div>
+        <div class="text-xs capitalize" style="color:${p.status==='draft'?'var(--muted-foreground)':'var(--success)'}">${p.status}</div>
+      </div>
+    </div>`).join(''):'<div class="text-sm text-[var(--muted-foreground)] py-4">No orders needed this cycle.</div>';
+}
+
+function renderPlanning(){
+  $$('#hzSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.h===state.horizon));
+  $('#growth').value=state.growth; $('#evToggle').checked=state.events;
+  $$('#planTabs button').forEach(b=>{
+    const on=b.dataset.ptab===state.planTab;
+    b.style.borderColor=on?'var(--primary)':'transparent';
+    b.style.color=on?'var(--foreground)':'var(--muted-foreground)';
+  });
+  $('#plan-food').classList.toggle('hidden',state.planTab!=='food');
+  $('#plan-opex').classList.toggle('hidden',state.planTab!=='opex');
+  $('#plan-dishes').classList.toggle('hidden',state.planTab!=='dishes');
+  if(state.planTab==='opex'){ renderOpex(); return; }
+  if(state.planTab==='dishes'){ renderDishes(); return; }
+  $('#onlyAction').checked=state.onlyAction;
+  $('#resetOvr').classList.toggle('hidden',!Object.keys(state.overrides).length);
+
+  $('#calStrip').innerHTML=FUT.map((d,i)=>{
+    const e=EVENTS[key(d)], m=mult(d,state.events), inH=i<state.horizon, isEv=e&&state.events;
+    return `<div class="rounded-lg border p-2 text-center transition-opacity ${inH?'':'opacity-45'}" style="border-color:${isEv?'color-mix(in srgb,var(--warning) 55%,var(--border))':'var(--border)'};background:${isEv?'color-mix(in srgb,var(--warning) 7%,transparent)':'transparent'}">
+      <div class="text-xs text-[var(--muted-foreground)]">${DN[d.getDay()]}</div>
+      <div class="text-sm font-semibold mt-0.5">${d.getDate()}</div>
+      <div class="text-xs tabular-nums font-medium mt-0.5" style="color:${m>1.05?'var(--warning)':m<.95?'var(--muted-foreground)':'var(--foreground)'}">×${m.toFixed(2)}</div>
+      <div class="text-xs leading-tight truncate mt-0.5" style="color:var(--warning)" title="${e?e.t:''}">${isEv?e.t.split(' ')[0]:'&nbsp;'}</div>
+    </div>`;
+  }).join('');
+
+  const cats=['All',...new Set(ITEMS.map(i=>i.cat))];
+  $('#catSeg').innerHTML=cats.map(c=>`<button data-cat="${c}" class="${state.cat===c?'on':''}">${c}</button>`).join('');
+
+  let rows=allRows().filter(r=>
+    (state.cat==='All'||r.it.cat===state.cat) &&
+    (!state.onlyAction||r.status==='Critical'||r.status==='Reorder')
+  );
+  if(state.sortBy){
+    const k=state.sortBy, dir=state.sortDir;
+    rows.sort((a,b)=>(a[k]-b[k])*dir);
+  }
+  const H=state.horizon;
+  $('#planSummary').textContent=`${rows.length} items · suggested spend ${peso(sum(rows.map(r=>r.sug*r.it.c)))}`;
+
+  const thSort=(label,k,cls='')=>`<th class="sortable ${cls}" data-sort="${k}">${label}${state.sortBy===k?(state.sortDir>0?' ↑':' ↓'):''}</th>`;
+  $('#planTbl').innerHTML=`<thead><tr>
+    <th>Item</th><th class="num">Last wk</th><th class="num">Base / d</th>
+    ${thSort(`Forecast (${H}d)`,'fc','num')}<th>Override</th><th class="num">On hand</th>
+    ${thSort('Days cover','cover','num')}<th class="num">ROP</th><th class="num">EOQ</th>
+    ${thSort('ROQ (Order qty)','sug','num')}<th>Status</th>
+  </tr></thead><tbody>`+
+  rows.map(r=>`<tr data-sel="${r.it.id}" class="cursor-pointer ${state.sel===r.it.id?'sel':''}">
+    <td><div class="font-medium">${r.it.n}</div><div class="text-xs text-[var(--muted-foreground)]">${r.it.cat} · ${r.it.sup}</div><div class="text-xs" style="color:${r.linkShare>0?'var(--chart-2)':'var(--muted-foreground)'}">${r.linkShare>0?Math.round(r.linkShare*100)+'% from dish sales':'Usage only'}</div></td>
+    <td class="num text-[var(--muted-foreground)]">${qd(r.lw)} ${r.it.u}</td>
+    <td class="num text-[var(--muted-foreground)]">${qd(r.base)}</td>
+    <td class="num font-semibold">${qd(r.fc)}${state.overrides[r.it.id]?' <span title="Manual override" style="color:var(--chart-3)">●</span>':''}</td>
+    <td><input class="inp w-20 ovr tabular-nums" data-id="${r.it.id}" type="number" step="0.5" placeholder="${qd(r.model)}" value="${state.overrides[r.it.id]??''}"></td>
+    <td class="num">${qd(r.oh)}${r.oo?`<div class="text-xs text-[var(--muted-foreground)]">+${qd(r.oo)} in transit</div>`:''}</td>
+    <td class="num font-medium" style="color:${r.cover<rules[r.it.id].lt+rules[r.it.id].ss?'var(--error)':'inherit'}">${r.cover.toFixed(1)}d</td>
+    <td class="num text-[var(--muted-foreground)]">${qd(r.rop)}</td>
+    <td class="num text-[var(--muted-foreground)]">${qd(r.eoq)}</td>
+    <td class="num font-semibold">${r.sug?qd(r.sug)+' '+r.it.u:'—'}${r.sug?`<div class="text-xs font-normal text-[var(--muted-foreground)]">${peso(r.sug*r.it.c)}</div>`:''}</td>
+    <td>${chip(r.status)}</td>
+  </tr>`).join('')+'</tbody>';
+  renderDetail();
+}
+
+function renderDishes(){
+  const H=state.horizon, rows=RECIPES.map(dishRow);
+  $('#resetDish').classList.toggle('hidden',!Object.keys(state.dishAdj).length);
+  $('#dishSummary').textContent=`${fmt(sum(rows.map(x=>x.fc)))} dishes · ${peso(sum(rows.map(x=>x.fc*x.r.price)))}`;
+  $('#dishTbl').innerHTML=`<thead><tr><th>Dish</th><th class="num">Sold last wk</th><th class="num">Forecast (${H}d)</th><th>Your plan</th><th class="num">Sales</th><th>Raw ingredients needed</th></tr></thead><tbody>`+
+  rows.map(({r,last,model,fc})=>`<tr>
+    <td><div class="flex items-center gap-3">${dishThumb(r.id,'w-9 h-9 rounded-md')}<div><div class="font-medium">${r.n}</div><div class="text-xs text-[var(--muted-foreground)]">${peso(r.price)} · v${r.v}</div></div></div></td>
+    <td class="num text-[var(--muted-foreground)]">${fmt(last)}</td>
+    <td class="num font-semibold">${fmt(model)}</td>
+    <td>${model>0?`<input class="inp w-20 dish-plan tabular-nums" aria-label="Planned ${r.n} sales" data-id="${r.id}" type="number" min="0" step="1" placeholder="${Math.round(model)}" value="${state.dishAdj[r.id]!=null?Math.round(fc):''}">`:'<span class="text-xs text-[var(--muted-foreground)]">Not on menu</span>'}</td>
+    <td class="num">${peso(fc*r.price)}</td>
+    <td class="text-xs text-[var(--muted-foreground)]" style="white-space:normal;min-width:260px">${r.lines.filter(l=>l.i&&l.q>0).map(l=>`${IT[l.i].n} <span class="text-[var(--foreground)] font-medium tabular-nums">${fmt(fc*l.q/yieldOf(l.i),1)} ${IT[l.i].u}</span>`).join(' · ')}</td>
+  </tr>`).join('')+'</tbody>';
+}
+
+function renderDetail(){
+  const it=IT[state.sel], r=calc(it), w=r.wf, H=state.horizon;
+  $('#wfSub').textContent=`${it.n} · ${H}-day horizon · ${r.linkShare>0?Math.round(r.linkShare*100)+'% of demand comes from dish sales, the rest from last week\'s usage':'no linked dish yet, based on last week\'s usage'}`;
+  $('#wfUnit').textContent=`Units: ${it.u}`;
+  const steps=[
+    ['Last week actual usage',w.lw,'t'],
+    ["Strip prior week's holiday (Dec 8)",w.evRemoved],
+    ...[['Recipe changes',w.recipe],['Branch menu changes',w.menu],['Yield change',w.yld],['Planned dish sales',w.plan]].filter(x=>Math.abs(x[1])>.005),
+    ...(H===14?[['Extend to 14-day horizon',w.hz]]:[]),
+    ['Day-of-week mix',w.dow],
+    ['Upcoming paydays & holidays',w.ev],
+    [`Guest growth (${state.growth>=0?'+':''}${state.growth}%)`,w.gr],
+    ...(Math.abs(w.ov)>.01?[['Manual override',w.ov]]:[]),
+    ['Final forecast',r.fc,'t']
+  ];
+  const mx=Math.max(...steps.map(s=>Math.abs(s[1])),1);
+  $('#waterfall').innerHTML=steps.map(([l,v,t])=>{
+    const pct=Math.max(2,Math.abs(v)/mx*100);
+    const col=t?'var(--chart-1)':v>=0?'var(--success)':'var(--error)';
+    return `<div class="grid grid-cols-[1fr_auto] gap-x-3 items-center ${t&&l==='Final forecast'?'pt-3 border-t border-[var(--border)] font-semibold':''}">
+      <div class="min-w-0">
+        <div class="text-xs ${t?'font-medium':'text-[var(--muted-foreground)]'} truncate">${l}</div>
+        <div class="h-2 rounded-full mt-1.5" style="background:color-mix(in srgb,var(--foreground) 6%,transparent)">
+          <div class="h-2 rounded-full" style="width:${pct}%;background:${col};opacity:${t?1:.85}"></div>
+        </div>
+      </div>
+      <div class="tabular-nums text-sm text-right font-medium" style="${t?'':'color:'+col}">${t?'':(v>=0?'+':'−')}${qd(Math.abs(v))} ${it.u}</div>
+    </div>`;
+  }).join('');
+
+  $('#dailyTitle').textContent=`Daily forecast — ${it.n}`;
+  $('#dailySub').textContent=`Average ${qd(r.avgD)} ${it.u}/day · dashed line shows 14-day mean`;
+  const dc=$('#dailyChart');
+  dc.innerHTML=barChart({vals:r.daily,dates:FUT,fmtY:(v,f)=>f?qd(v)+' '+it.u:qd(v)});
+  attachTooltips(dc);
+}
+
+function renderInventory(){
+  const rows=allRows();
+  const by=s=>rows.filter(r=>r.status===s).length;
+  $('#invStats').innerHTML=
+    kpi('Stock value on hand',pesoK(sum(rows.map(r=>r.oh*r.it.c))),`${rows.length} tracked SKUs`)+
+    kpi('Critical stock',by('Critical'),'Below safety threshold','var(--error)')+
+    kpi('At reorder point',by('Reorder'),'Queued in draft POs','var(--warning)')+
+    kpi('Overstocked',by('Overstock'),pesoK(sum(rows.map(r=>r.excess*r.it.c)))+' excess value','var(--chart-3)');
+
+  $('#invTbl').innerHTML=`<thead><tr>
+    <th>Item</th><th style="min-width:240px">Stock vs thresholds</th><th class="num">On hand</th>
+    <th class="num">Safety</th><th class="num">ROP</th><th class="num">EOQ</th><th class="num">ROQ</th>
+    <th>Lead (d)</th><th>Safety (d)</th><th>Shelf (d)</th><th>Order ₱</th><th>Status</th>
+  </tr></thead><tbody>`+
+  rows.map(r=>{
+    const R=rules[r.it.id], top=Math.max(r.maxStock,r.oh+r.oo,r.rop)*1.12, p=v=>Math.min(100,v/top*100);
+    const covCol=r.status==='Critical'?'var(--error)':r.status==='Reorder'?'var(--warning)':'var(--foreground)';
+    return `<tr>
+      <td><div class="font-medium">${r.it.n}</div><div class="text-xs text-[var(--muted-foreground)]">${peso(r.it.c)}/${r.it.u}</div></td>
+      <td>
+        <div class="flex items-center justify-between gap-2 text-xs mb-1.5 tabular-nums">
+          <span class="font-medium" style="color:${covCol}">${r.cover.toFixed(1)}d cover${r.oo?` <span class="font-normal text-[var(--muted-foreground)]">(+${qd(r.oo)} in transit)</span>`:''}</span>
+          <span class="text-[var(--muted-foreground)]">Max ${qd(r.maxStock)} ${r.it.u}</span>
+        </div>
+        <div class="relative h-2 rounded-full" style="background:color-mix(in srgb,var(--foreground) 9%,transparent)">
+          ${r.oo?`<div class="absolute left-0 top-0 h-2 rounded-full" style="width:${p(r.oh+r.oo)}%;background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--chart-2) 55%,transparent) 0 4px,color-mix(in srgb,var(--chart-2) 18%,transparent) 4px 8px)" title="In transit: +${qd(r.oo)} ${r.it.u}"></div>`:''}
+          <div class="absolute left-0 top-0 h-2 rounded-full" style="width:${p(r.oh)}%;background:${STATUS[r.status]}"></div>
+          <div class="absolute -top-[3px] h-3.5 w-[2.5px] rounded-full" style="left:${p(r.safety)}%;background:var(--error);box-shadow:0 0 0 1.5px var(--card)" title="Safety stock: ${qd(r.safety)} ${r.it.u}"></div>
+          <div class="absolute -top-[3px] h-3.5 w-[2.5px] rounded-full" style="left:${p(r.rop)}%;background:var(--warning);box-shadow:0 0 0 1.5px var(--card)" title="Reorder point (ROP): ${qd(r.rop)} ${r.it.u}"></div>
+        </div>
+      </td>
+      <td class="num font-medium">${qd(r.oh)}</td>
+      <td class="num text-[var(--muted-foreground)]">${qd(r.safety)}</td>
+      <td class="num text-[var(--muted-foreground)]">${qd(r.rop)}</td>
+      <td class="num text-[var(--muted-foreground)]">${qd(r.eoq)}</td>
+      <td class="num font-semibold" style="color:${r.sug?'var(--primary)':'var(--muted-foreground)'}">${r.sug?qd(r.sug)+' '+r.it.u:'—'}</td>
+      ${['lt','ss','sl','S'].map(k=>`<td><input class="inp w-16 rule tabular-nums" type="number" step="${k==='ss'?0.5:k==='S'?50:1}" data-id="${r.it.id}" data-k="${k}" value="${R[k]}"></td>`).join('')}
+      <td>${chip(r.status)}</td>
+    </tr>`;
+  }).join('')+'</tbody>';
+}
+
+function renderRecipes(){
+  $('#autoSync').checked=state.autoSync;
+  const list=RECIPES.filter(r=>(state.branch==='All branches'||r.branches.includes(state.branch)));
+  $('#recCount').textContent=`${list.length} SKUs`;
+  $('#recList').innerHTML=list.map(r=>{
+    const ab=r.branches, c=syncCount(r.id), fc=recCost(r)/r.price*100, active=state.recipe===r.id;
+    const failed=ab.some(b=>sync[r.id][b]==='failed');
+    return `<button data-rec="${r.id}" class="w-full text-left px-3.5 py-2.5 flex items-center gap-3 transition-colors cursor-pointer" style="${active?'background:color-mix(in srgb,var(--primary) 10%,transparent)':''}">
+      ${dishThumb(r.id,'w-11 h-11 rounded-lg')}
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-medium text-sm truncate">${r.n}</span>
+          <span class="text-xs text-[var(--muted-foreground)] font-mono">v${r.v}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 mt-1 text-xs">
+          <span class="text-[var(--muted-foreground)] tabular-nums">${ab.length}/6 branches · ${fc.toFixed(1)}% cost</span>
+          <span class="font-medium" style="color:${c===ab.length?'var(--success)':failed?'var(--error)':'var(--warning)'}">${c===ab.length?'All synced':failed?'1 failed':`${c}/${ab.length} synced`}</span>
+        </div>
+      </div>
+    </button>`;
+  }).join('');
+
+  const r=RECIPES.find(x=>x.id===state.recipe); if(!r){$('#recDetail').innerHTML='';return}
+  const ab=r.branches, cost=recCost(r), prev=recCost(r,true), fc=cost/r.price*100, pfc=prev/r.price*100;
+  const pending=ab.filter(b=>sync[r.id][b]!=='synced');
+  const ST={synced:['var(--success)','Synced v'+r.v],pending:['var(--warning)','On v'+(r.v-1)],failed:['var(--error)','Sync failed'],syncing:['var(--chart-2)','Pushing…']};
+
+  $('#recDetail').innerHTML=`
+   <div class="card p-4 sm:p-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex items-center gap-3.5 min-w-0">
+        ${dishThumb(r.id,'w-16 h-16 rounded-xl shadow-sm')}
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-lg font-semibold tracking-tight">${r.n}</h2>
+            ${badge('v'+r.v,'var(--chart-2)')}
+            ${ab.length<BR.length?badge(`${ab.length} of ${BR.length} branches`,'var(--muted-foreground)'):''}
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1">Published ${r.when} by ${r.by} · ${r.note}</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn" id="editRecBtn">${state.editRec?'Cancel edit':'Edit recipe'}</button>
+        ${state.editRec?`<button class="btn btn-p" id="pubRecBtn">Publish v${r.v+1}</button>`:`<button class="btn btn-p" id="pushBtn" ${pending.length?'':'disabled'}>${pending.length?`Push v${r.v} to ${pending.length} POS`:'All POS synced'}</button>`}
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-3 mt-4">
+      ${kpi('Menu price',peso(r.price),r.posCat)}
+      ${kpi('Plate cost',peso(cost),(cost>=prev?'▲ ':'▼ ')+peso(Math.abs(cost-prev))+' vs v'+(r.v-1))}
+      ${kpi('Food cost %',fc.toFixed(1)+'%',`was ${pfc.toFixed(1)}%`,fc>32?'var(--warning)':'var(--success)')}
+    </div>
+   </div>
+
+   <div class="card overflow-hidden">
+    <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+      <span class="text-sm font-semibold">Ingredients — diff vs v${r.v-1}</span>
+      ${state.editRec?'<span class="text-xs" style="color:var(--primary)">Editing mode — adjust quantities below</span>':''}
+    </div>
+    <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Ingredient</th><th class="num">v${r.v-1}</th><th class="num">v${r.v}</th><th class="num">Unit cost</th><th class="num">Line cost</th><th class="num">Raw needed (${state.horizon}d)</th><th>Change</th></tr></thead><tbody>
+    ${r.lines.map((l,idx)=>{
+      const x=line(l), ch=x.p==null?'added':x.q===0?'removed':Math.abs(x.q-x.p)>1e-9?'changed':'';
+      const col={added:'var(--success)',removed:'var(--error)',changed:'var(--warning)'}[ch];
+      const fq=v=>v==null?'—':x.u==='pc'?fmt(v)+' pc':v<1?fmt(v*1000)+(x.u==='L'?' ml':' g'):fmt(v,2)+' '+x.u;
+      return `<tr style="${ch==='removed'&&!state.editRec?'opacity:.55':''}">
+        <td class="${ch==='removed'&&!state.editRec?'line-through':''} font-medium">${x.name}</td>
+        <td class="num text-[var(--muted-foreground)]">${fq(x.p)}</td>
+        <td class="num font-medium">${state.editRec?`<input class="inp w-20 text-right tabular-nums rec-q" type="number" step="0.005" data-idx="${idx}" value="${x.q}"> <span class="text-xs text-[var(--muted-foreground)]">${x.u}</span>`:(ch==='removed'?'—':fq(x.q))}</td>
+        <td class="num text-[var(--muted-foreground)]">${peso(x.c)}/${x.u}</td>
+        <td class="num font-medium">${peso(x.q*x.c)}</td>
+        <td class="num">${l.i?`${fmt(dishRow(r).fc*l.q/yieldOf(l.i),1)} ${x.u}${yieldOf(l.i)<1?`<div class="text-xs text-[var(--muted-foreground)]">at ${Math.round(yieldOf(l.i)*100)}% yield</div>`:''}`:'<span class="text-xs text-[var(--muted-foreground)]">Not stocked</span>'}</td>
+        <td>${ch?badge(ch,col):'<span class="text-xs text-[var(--muted-foreground)]">—</span>'}</td>
+      </tr>`;
+    }).join('')}
+    </tbody></table></div>
+   </div>
+
+   <div class="grid md:grid-cols-12 gap-4">
+    <div class="card p-4 sm:p-5 md:col-span-7">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-sm font-semibold">Branch menu &amp; POS rollout</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">Toggle branches where this SKU is served</p>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${syncCount(r.id)}/${ab.length} active synced</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">${BR.map(b=>{
+        const on=ab.includes(b), s=sync[r.id][b], [c,t]=ST[s], ov=r.override&&r.override[b];
+        return `<div class="rounded-lg border p-2.5 space-y-1.5 transition-opacity ${on?'':'opacity-55'}" style="border-color:${ov&&on?'color-mix(in srgb,var(--chart-3) 50%,var(--border))':'var(--border)'}">
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-1.5 text-sm font-medium cursor-pointer truncate">
+              <input type="checkbox" class="accent-[var(--primary)] br-tog" data-br="${b}" ${on?'checked':''}>
+              <span class="truncate">${b}</span>
+            </label>
+            ${on?(s==='failed'?`<button class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer" data-retry="${b}">Retry</button>`:`<span class="h-2 w-2 rounded-full flex-none" style="background:${c}"></span>`):''}
+          </div>
+          <div class="text-xs" style="color:${on?c:'var(--muted-foreground)'}">${on?((s==='syncing'?'<span class="spin">◌</span> ':'')+t):'Not on menu'}</div>
+          ${ov&&on?`<div class="text-xs truncate" style="color:var(--chart-3)" title="${ov}">★ ${ov}</div>`:''}
+        </div>`;
+      }).join('')}</div>
+      ${ab.some(b=>sync[r.id][b]==='failed')?'<div class="mt-3 p-2.5 rounded-lg text-xs" style="background:color-mix(in srgb,var(--error) 10%,transparent);color:var(--error)">Podium POS rejected update: modifier group "Doneness" missing on terminal. Retry once terminal reconnects.</div>':''}
+    </div>
+
+    <div class="card p-4 sm:p-5 md:col-span-5 flex flex-col justify-between">
+      <div>
+        <div class="text-xs uppercase tracking-wider text-[var(--muted-foreground)] font-medium mb-2.5">POS button preview</div>
+        <div class="rounded-xl border-2 overflow-hidden" style="border-color:color-mix(in srgb,var(--primary) 45%,var(--border));background:color-mix(in srgb,var(--primary) 4%,var(--background))">
+          <div class="relative h-28 w-full overflow-hidden border-b border-[var(--border)]">
+            ${DISH_ART[r.id]||''}
+            <div class="absolute top-2 left-2 text-xs px-2 py-0.5 rounded-md font-medium" style="background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(6px)">${r.posCat}</div>
+            <div class="absolute bottom-2 right-2 text-xs px-2 py-0.5 rounded-md font-bold tabular-nums" style="background:var(--primary);color:var(--primary-foreground)">${peso(r.price)}</div>
+          </div>
+          <div class="p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-semibold text-sm truncate">${r.n}</div>
+              <span class="text-xs font-mono text-[var(--muted-foreground)]">SKU-${r.id.toUpperCase()}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${r.mods.map(m=>`<span class="text-xs px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)]">${m}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="text-xs text-[var(--muted-foreground)] mt-3">Auto-deducts ${r.lines.filter(l=>l.q>0).length} linked ingredients on every POS ring across ${ab.length} active branches.</div>
+    </div>
+   </div>`;
+
+  $('#editRecBtn').onclick=()=>{state.editRec=!state.editRec;renderRecipes()};
+  if($('#pubRecBtn')) $('#pubRecBtn').onclick=()=>{
+    $$('.rec-q').forEach(inp=>{
+      const l=r.lines[+inp.dataset.idx];
+      l.p=l.q; l.q=Math.max(0,+inp.value||0);
+    });
+    r.v++; r.when='Just now'; r.by='J. Reyes'; r.note='Updated ingredient quantities';
+    state.editRec=false;
+    ab.forEach(b=>sync[r.id][b]='pending');
+    if(state.autoSync){ pushSync(r.id,ab); toast(`Published v${r.v} — auto-pushing to ${ab.length} active POS terminals`); }
+    else { renderRecipes(); updateBell(); toast(`Published v${r.v} — ready to push to ${ab.length} POS`,'var(--warning)'); }
+  };
+  if($('#pushBtn')) $('#pushBtn').onclick=()=>pushSync(r.id,pending);
+  $$('[data-retry]').forEach(b=>b.onclick=()=>pushSync(r.id,[b.dataset.retry]));
+  $$('.br-tog').forEach(cb=>cb.onchange=()=>{
+    const b=cb.dataset.br;
+    if(cb.checked){ if(!r.branches.includes(b)) r.branches.push(b); sync[r.id][b]='pending'; toast(`Enabled ${r.n} at ${b} — queued for POS sync`,'var(--warning)'); }
+    else { r.branches=r.branches.filter(x=>x!==b); toast(`Removed ${r.n} from ${b} menu`,'var(--chart-2)'); }
+    renderRecipes(); updateBell(); renderNav();
+  });
+}
+
+function pushSync(id,branches){
+  branches.forEach(b=>sync[id][b]='syncing'); renderRecipes();
+  branches.forEach((b,i)=>setTimeout(()=>{
+    sync[id][b]='synced';
+    if(state.view==='recipes') renderRecipes();
+    updateBell();
+    if(branches.every(x=>sync[id][x]==='synced')) toast(`${RECIPES.find(r=>r.id===id).n} synced to ${branches.length} POS terminals`);
+  },450+i*300+rnd(i+7)*350));
+}
+
+function renderProduction(){
+  const s=scale();
+  const rows=PROD.map(p=>{
+    const inp=p.in*s, thOut=inp*p.th, acOut=inp*p.ac, varKg=thOut-acOut;
+    const loss=Math.max(0,varKg)*p.c/(p.th>1?p.th:1);
+    return {...p,inp,thOut,acOut,varKg,loss};
+  });
+  const loss=sum(rows.map(r=>r.loss)), under=rows.filter(r=>r.ac<r.th-0.005).length;
+  $('#prodStats').innerHTML=
+    kpi('Raw input this week',fmt(sum(rows.map(r=>r.inp)))+' kg',`${rows.length} commissary batches`)+
+    kpi('Yield loss vs target',peso(loss),'Hidden shrink outside recipes','var(--error)')+
+    kpi('Batches under yield',`${under}/${rows.length}`,'Variance > 0.5 pts','var(--warning)')+
+    kpi('Tomorrow transfers',fmt(Math.max(1,Math.round(42*s)))+' trays','Dispatch 6:00 AM');
+
+  $('#prodTbl').innerHTML=`<thead><tr><th>Prep item</th><th class="num">Raw input</th><th class="num">Target</th><th class="num">Actual</th><th class="num">Variance</th><th class="num">Cost impact</th></tr></thead><tbody>`+
+  rows.map((r,i)=>`<tr data-prod="${i}" class="cursor-pointer ${state.prodSel===i?'sel':''}">
+    <td><div class="font-medium">${r.n}</div><div class="text-xs text-[var(--muted-foreground)]">${r.raw}</div></td>
+    <td class="num">${qd(r.inp)} kg</td>
+    <td class="num text-[var(--muted-foreground)]">${(r.th*100).toFixed(0)}%</td>
+    <td class="num font-semibold" style="color:${r.ac<r.th-0.005?'var(--error)':'var(--success)'}"><input class="inp w-16 text-right yld tabular-nums" aria-label="Actual yield for ${r.n}" data-i="${i}" type="number" min="1" max="200" step="1" value="${Math.round(r.ac*100)}"> %${r.item?'<div class="text-xs font-normal text-[var(--muted-foreground)]">drives orders</div>':''}</td>
+    <td class="num">${r.varKg>0?'−':'+'}${qd(Math.abs(r.varKg))} kg</td>
+    <td class="num font-medium" style="color:${r.loss>0?'var(--error)':'var(--muted-foreground)'}">${r.loss>0?peso(r.loss):'—'}</td>
+  </tr>`).join('')+'</tbody>';
+
+  const p=PROD[state.prodSel], mx=Math.max(...p.funnel.map(f=>f[1]));
+  $('#funnelTitle').textContent=`Yield stages — ${p.n}`;
+  $('#funnel').innerHTML=p.funnel.map((f,i)=>{
+    const prev=i?p.funnel[i-1][1]:f[1], delta=f[1]-prev;
+    const dPct=i?((delta/prev)*100).toFixed(0):null;
+    return `<div>
+      <div class="flex justify-between text-xs mb-1">
+        <span class="font-medium">${f[0]}</span>
+        <span class="tabular-nums">${fmt(f[1])} g ${i?`<span style="color:${delta<0?'var(--error)':'var(--success)'}">(${delta>=0?'+':''}${dPct}%)</span>`:''}</span>
+      </div>
+      <div class="h-5 rounded-md overflow-hidden" style="background:color-mix(in srgb,var(--foreground) 6%,transparent)">
+        <div class="h-5 rounded-md flex items-center px-2 text-xs font-medium" style="width:${f[1]/mx*100}%;background:var(--chart-${i+1});color:var(--primary-foreground)">${(f[1]/p.funnel[0][1]*100).toFixed(0)}%</div>
+      </div>
+    </div>`;
+  }).join('')+`<p class="text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--border)]">Target ${(p.th*100).toFixed(0)}% vs actual ${(p.ac*100).toFixed(0)}%. ${p.item?'Orders for '+IT[p.item].n.toLowerCase()+' use the actual yield, so they cover prep loss.':'This yield is tracked here but does not change orders yet.'}</p>`;
+
+  const perDish=(id,f=1)=>BR.map(b=>dishTomorrow(id,b)*f), crois=recById('r4'), dough=sum(crois.lines.map(l=>l.i==='fl'||l.i==='btr'?l.q:0));
+  const X=[['Tenderloin portions','pcs',perDish('r2'),1],['Short rib','kg',[6,5,4,5,3,3]],['Pizza dough balls','pcs',perDish('r1'),1],['Croissant dough','kg',perDish('r4',dough),1],['Tomato sauce','L',[12,10,8,9,7,7]]];
+  $('#xferTbl').innerHTML=`<thead><tr><th>Prep item</th>${BR.map(b=>`<th class="num">${b}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>`+
+  X.map(([n,u,v,live])=>{
+    const vv=v.map(x=>live?Math.ceil(x-1e-9):Math.max(1,Math.round(x*BRANDS[state.brand])));
+    return `<tr><td class="font-medium">${n} <span class="text-xs font-normal text-[var(--muted-foreground)]">${u}${live?'':' · fixed sample'}</span></td>${vv.map((x,i)=>`<td class="num" style="${state.branch===BR[i]?'font-weight:700;color:var(--primary)':''}">${x}</td>`).join('')}<td class="num font-semibold">${sum(vv)}</td></tr>`;
+  }).join('')+'</tbody>';
+}
+
+function renderOpex(){
+  const S=salesSeries(), g=S.fc.map(v=>v/1150), gh=S.hist.map(v=>v/1150);
+  const g7=sum(g.slice(0,7)), h7=sum(gh.slice(-7));
+  const gc=$('#guestChart');
+  gc.innerHTML=barChart({vals:g,dates:FUT,fmtY:(v,f)=>f?fmt(v)+' guests':fmt(v),color:'var(--chart-2)'});
+  attachTooltips(gc);
+
+  const peakI=g.slice(0,7).indexOf(Math.max(...g.slice(0,7)));
+  $('#guestStats').innerHTML=`
+    <div class="space-y-4">
+      <div><div class="text-xs font-medium text-[var(--muted-foreground)]">Forecast guests · next 7d</div>
+      <div class="text-3xl font-semibold tracking-tight tabular-nums mt-1">${fmt(g7)}</div>
+      <div class="text-xs mt-1" style="color:${g7>=h7?'var(--success)':'var(--error)'}">${g7>=h7?'▲':'▼'} ${Math.abs((g7/h7-1)*100).toFixed(1)}% vs prior 7 days</div></div>
+      <div class="pt-3 border-t border-[var(--border)]">
+        <div class="text-xs text-[var(--muted-foreground)]">Peak traffic day</div>
+        <div class="font-semibold text-sm mt-0.5">${DN[FUT[peakI].getDay()]}, ${lbl(FUT[peakI])} · ${fmt(g[peakI])} guests</div>
+      </div>
+      <div class="pt-3 border-t border-[var(--border)]">
+        <div class="text-xs text-[var(--muted-foreground)]">Projected OPEX spend (7d)</div>
+        <div class="font-semibold text-sm tabular-nums mt-0.5">${peso(sum(OPEX.map(o=>g7*o.r/100*o.c)))}</div>
+      </div>
+    </div>`;
+
+  const s=scale();
+  $('#opexTbl').innerHTML=`<thead><tr><th>Consumable</th><th class="num">Rate / 100 guests</th><th class="num">Forecast (7d)</th><th class="num">On hand</th><th class="num">Days cover</th><th class="num">Suggested order</th><th>Supplier</th><th>Status</th></tr></thead><tbody>`+
+  OPEX.map(o=>{
+    const use=g7*o.r/100, oh=o.oh*s, cov=oh/(use/7), sug=Math.max(0,use*2-oh);
+    const st=cov<3?'Critical':cov<7?'Reorder':cov>30?'Overstock':'OK';
+    return `<tr>
+      <td class="font-medium">${o.n}</td>
+      <td class="num text-[var(--muted-foreground)]">${fmt(o.r,o.r<1?2:0)} ${o.u}</td>
+      <td class="num font-medium">${qd(use)}</td>
+      <td class="num">${qd(oh)}</td>
+      <td class="num">${cov.toFixed(1)}d</td>
+      <td class="num font-semibold">${sug?qd(Math.ceil(sug))+' '+o.u:'—'}</td>
+      <td class="text-[var(--muted-foreground)]">${o.sup}</td>
+      <td>${chip(st)}</td>
+    </tr>`;
+  }).join('')+'</tbody>';
+}
+
+function renderPO(){
+  const pos=buildPOs();
+  const by=s=>pos.filter(p=>p.status===s);
+  $('#poStats').innerHTML=
+    kpi('Draft POs',by('draft').length,peso(sum(by('draft').map(p=>p.total))))+
+    kpi('Approved',by('approved').length,peso(sum(by('approved').map(p=>p.total))),'var(--chart-2)')+
+    kpi('Sent to supplier',by('sent').length,peso(sum(by('sent').map(p=>p.total))),'var(--success)')+
+    kpi('Total cycle spend',peso(sum(pos.map(p=>p.total))),`${sum(pos.map(p=>p.ls.length))} order lines`);
+
+  const SC={draft:'var(--muted-foreground)',approved:'var(--chart-2)',sent:'var(--success)'};
+  $('#poCards').innerHTML=pos.length?pos.map((p,k)=>`
+   <div class="card min-w-0 overflow-hidden flex flex-col">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2 font-semibold text-sm">${p.sup} ${p.urgent?badge('Urgent','var(--error)'):''}</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-0.5">PO-2612-${String(k+41).padStart(3,'0')} · Deliver to ${state.branch==='All branches'?state.brand+' Commissary':state.branch} by ${lbl(addDays(TODAY,p.lt))}</div>
+      </div>
+      ${badge(p.status[0].toUpperCase()+p.status.slice(1),SC[p.status])}
+    </div>
+    <div class="overflow-x-auto flex-1"><table class="tbl"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Amount</th><th>Trigger</th></tr></thead><tbody>
+     ${p.ls.map(r=>`<tr><td class="font-medium">${r.it.n}</td><td class="num">${qd(r.sug)} ${r.it.u}</td><td class="num text-[var(--muted-foreground)]">${peso(r.it.c)}</td><td class="num font-medium">${peso(r.sug*r.it.c)}</td><td class="text-xs" style="color:${STATUS[r.status]}">${r.status==='Critical'?'Below safety':r.status==='Reorder'?'At ROP':'Forecast cover'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="flex items-center justify-between px-4 py-3 border-t border-[var(--border)]" style="background:color-mix(in srgb,var(--foreground) 2%,transparent)">
+      <div class="text-sm">Total <span class="font-semibold tabular-nums ml-1">${peso(p.total)}</span></div>
+      <div>${p.status==='draft'?`<button class="btn btn-p" data-po="${p.sup}" data-to="approved">Approve PO</button>`:p.status==='approved'?`<button class="btn btn-p" data-po="${p.sup}" data-to="sent">Send to supplier</button>`:`<span class="text-xs font-medium" style="color:var(--success)">✓ Sent · awaiting confirmation</span>`}</div>
+    </div>
+   </div>`).join(''):'<div class="text-sm text-[var(--muted-foreground)]">Nothing to order — all items are above reorder point.</div>';
+}
+
+/* ---------------- navigation & notifications ---------------- */
+const NAV_GROUPS=[
+  {label:'', items:[
+    ['overview','Overview','<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'],
+  ]},
+  {label:'Menu & Kitchen', items:[
+    ['recipes','Recipes & POS','<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m9 10 2 2 4-4"/>'],
+    ['production','Commissary & yield','<path d="M3 21V9l6 4V9l6 4V5h6v16z"/>'],
+  ]},
+  {label:'Planning & Orders', items:[
+    ['planning','Demand planning','<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>'],
+    ['inventory','Inventory & EOQ/ROQ','<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'],
+    ['po','Purchase orders','<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h5"/>'],
+  ]}
+];
+const R={overview:renderOverview,planning:renderPlanning,inventory:renderInventory,recipes:renderRecipes,production:renderProduction,po:renderPO};
+
+function navBadge(id){
+  if(id==='po') return buildPOs().filter(p=>p.status==='draft').length;
+  if(id==='recipes') return RECIPES.filter(r=>syncCount(r.id)<r.branches.length).length;
+  if(id==='inventory') return allRows().filter(r=>r.status==='Critical').length;
+  return 0;
+}
+function renderNav(){
+  $('#sideNav').innerHTML=NAV_GROUPS.map(g=>`
+    <div class="space-y-1">
+      ${g.label?`<div class="px-2.5 text-xs font-medium uppercase tracking-wider text-[var(--muted-foreground)] opacity-75">${g.label}</div>`:''}
+      ${g.items.map(([id,l,ic])=>{
+        const b=navBadge(id);
+        return `<button class="nav-btn" data-go="${id}" ${state.view===id?'aria-current="page"':''}>
+          <svg class="ico" viewBox="0 0 24 24">${ic}</svg>
+          <span class="flex-1 truncate">${l}</span>
+          ${b?`<span class="text-xs px-1.5 rounded-full tabular-nums font-medium" style="background:color-mix(in srgb,${id==='inventory'?'var(--error)':'var(--warning)'} 18%,transparent);color:${id==='inventory'?'var(--error)':'var(--warning)'}">${b}</span>`:''}
+        </button>`;
+      }).join('')}
+    </div>`).join('');
+
+  $('#mobileNav').innerHTML=NAV_GROUPS.flatMap(g=>g.items).map(([id,l])=>`
+    <button data-go="${id}" class="text-xs px-3 py-1.5 rounded-full border transition-colors ${state.view===id?'font-semibold':''}" style="border-color:${state.view===id?'var(--primary)':'var(--border)'};background:${state.view===id?'color-mix(in srgb,var(--primary) 12%,transparent)':'transparent'}">${l}</button>`).join('');
+}
+
+function updateBell(){
+  const crit=allRows().filter(r=>r.status==='Critical');
+  const failed=RECIPES.filter(r=>r.branches.some(b=>sync[r.id][b]==='failed'));
+  const n=crit.length+failed.length;
+  $('#bellCount').textContent=n||''; $('#bellCount').style.display=n?'':'none';
+  $('#notifPop').innerHTML=`
+    <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+      <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Action required (${n})</span>
+      <button class="text-xs text-[var(--link)]" data-go="inventory">View all</button>
+    </div>
+    ${failed.map(r=>`<button class="w-full text-left p-2 rounded-lg hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] flex items-start gap-2.5" data-rec="${r.id}">
+      <span class="mt-1 h-2 w-2 rounded-full flex-none" style="background:var(--error)"></span>
+      <div class="min-w-0"><div class="text-xs font-semibold">POS sync failed · ${r.n}</div><div class="text-xs text-[var(--muted-foreground)]">Podium terminal rejected v${r.v}</div></div>
+    </button>`).join('')}
+    ${crit.map(r=>`<button class="w-full text-left p-2 rounded-lg hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] flex items-start gap-2.5" data-go="inventory">
+      <span class="mt-1 h-2 w-2 rounded-full flex-none" style="background:var(--error)"></span>
+      <div class="min-w-0"><div class="text-xs font-semibold">Critical stock · ${r.it.n}</div><div class="text-xs text-[var(--muted-foreground)]">${qd(r.oh)} ${r.it.u} left (${r.cover.toFixed(1)}d cover)</div></div>
+    </button>`).join('')}
+    ${!n?'<div class="text-xs text-[var(--muted-foreground)] py-3 text-center">No urgent alerts.</div>':''}`;
+}
+
+function render(){
+  renderNav();
+  $$('.view').forEach(v=>v.classList.toggle('active',v.id==='v-'+state.view));
+  $$('.scopeLbl').forEach(e=>e.textContent=scopeLabel());
+  R[state.view](); updateBell();
+}
+
+/* ---------------- events ---------------- */
+$('#brandSel').innerHTML=Object.keys(BRANDS).map(b=>`<option>${b}</option>`).join('');
+$('#branchSel').innerHTML=['All branches',...BR].map(b=>`<option>${b}</option>`).join('');
+$('#brandSel').onchange=e=>{state.brand=e.target.value;render()};
+$('#branchSel').onchange=e=>{state.branch=e.target.value;render()};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){state.notifOpen=false;$('#notifPop').classList.add('hidden');}
+});
+$('#bell').onclick=e=>{e.stopPropagation();state.notifOpen=!state.notifOpen;$('#notifPop').classList.toggle('hidden',!state.notifOpen);};
+document.addEventListener('click',e=>{if(state.notifOpen&&!e.target.closest('#notifPop')&&!e.target.closest('#bell')){state.notifOpen=false;$('#notifPop').classList.add('hidden');}});
+$('#growth').onchange=e=>{state.growth=+e.target.value||0;render()};
+$('#evToggle').onchange=e=>{state.events=e.target.checked;render()};
+$('#onlyAction').onchange=e=>{state.onlyAction=e.target.checked;render()};
+$('#resetOvr').onclick=()=>{state.overrides={};render();toast('Manual overrides cleared','var(--chart-2)')};
+$('#resetDish').onclick=()=>{state.dishAdj={};render();toast('Dish plan reset','var(--chart-2)')};
+$('#autoSync').onchange=e=>{state.autoSync=e.target.checked;toast(state.autoSync?'New recipe versions will auto-push to POS':'POS push now requires manual approval','var(--chart-2)')};
+$('#genPO').onclick=()=>{state.view='po';render();toast('Draft POs refreshed from current forecast')};
+$('#approveAll').onclick=()=>{buildPOs().forEach(p=>{if(p.status==='draft')state.po[p.sup]='approved'});render();toast('All draft POs approved')};
+$('#exportPO').onclick=()=>{
+  const lines=['Supplier,Item,Qty,Unit,UnitCost,Total,Status'];
+  buildPOs().forEach(p=>p.ls.forEach(r=>lines.push(`"${p.sup}","${r.it.n}",${r.sug},${r.it.u},${r.it.c},${(r.sug*r.it.c).toFixed(2)},${p.status}`)));
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`wildflour_pos_${key(TODAY)}.csv`; a.click();
+  toast('Exported purchase orders to CSV');
+};
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-go],[data-h],[data-cat],[data-sel],[data-rec],[data-po],[data-prod],[data-sort],[data-ptab]'); if(!t)return;
+  if(t.dataset.go){state.view=t.dataset.go;state.notifOpen=false;$('#notifPop').classList.add('hidden');render();window.scrollTo({top:0,behavior:'smooth'})}
+  else if(t.dataset.ptab){state.planTab=t.dataset.ptab;render()}
+  else if(t.dataset.h){state.horizon=+t.dataset.h;render()}
+  else if(t.dataset.cat){state.cat=t.dataset.cat;render()}
+  else if(t.dataset.sort){const k=t.dataset.sort;if(state.sortBy===k)state.sortDir*=-1;else{state.sortBy=k;state.sortDir=-1}render()}
+  else if(t.dataset.sel&&!e.target.closest('input')){state.sel=t.dataset.sel;render()}
+  else if(t.dataset.rec){state.recipe=t.dataset.rec;state.editRec=false;state.view='recipes';state.notifOpen=false;$('#notifPop').classList.add('hidden');render()}
+  else if(t.dataset.prod&&!e.target.closest('input')){state.prodSel=+t.dataset.prod;render()}
+  else if(t.dataset.po){state.po[t.dataset.po]=t.dataset.to;render();toast(`${t.dataset.po}: ${t.dataset.to==='sent'?'PO sent to supplier':'PO approved'}`)}
+});
+document.addEventListener('change',e=>{
+  if(e.target.classList.contains('ovr')){const v=e.target.value;if(v==='')delete state.overrides[e.target.dataset.id];else state.overrides[e.target.dataset.id]=+v;state.sel=e.target.dataset.id;render()}
+  if(e.target.classList.contains('dish-plan')){
+    const id=e.target.dataset.id, v=e.target.value, m=dishRow(recById(id)).model;
+    if(v===''||!(m>0)) delete state.dishAdj[id]; else state.dishAdj[id]=Math.max(0,+v)/m;
+    render(); toast('Ingredient demand updated from dish plan');
+  }
+  if(e.target.classList.contains('yld')){
+    const p=PROD[+e.target.dataset.i], v=+e.target.value/100;
+    if(v>0){ const k=v/p.ac; p.ac=v; p.funnel=p.funnel.map((f,i)=>i?[f[0],f[1]*k]:f); }
+    render(); toast(p.item?`${IT[p.item].n} orders recalculated`:'Yield updated');
+  }
+  if(e.target.classList.contains('rule')){rules[e.target.dataset.id][e.target.dataset.k]=+e.target.value||0;render();toast('Reorder rule recalculated')}
+});
+
+render();
+</script>
+</body>
+</html>
